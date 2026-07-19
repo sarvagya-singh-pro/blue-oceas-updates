@@ -1,0 +1,36 @@
+[
+  {
+    "company_name": "Quantum Labs",
+    "published_at": "2026-07-19T00:39:29Z",
+    "payload": "{\"headline\": \"hires 7 new engineers from Meta\", \"source_url\": \"https://news.example.com/quantumlabs.com/20260719003929\", \"source_name\": \"TechCrunch\", \"sentiment\": -0.06}"
+  },
+  {
+    "company_name": "Synthwave ML",
+    "published_at": "2026-07-19T00:39:29Z",
+    "payload": "{\"headline\": \"announces partnership with Quantum Labs\", \"source_url\": \"https://news.example.com/synthwave-ml.com/20260719003929\", \"source_name\": \"Bloomberg\", \"sentiment\": 0.73}"
+  },
+  {
+    "company_name": "Vertex AI Systems",
+    "published_at": "2026-07-19T02:39:29Z",
+    "payload": "{\"headline\": \"achieves 100PB data milestone\", \"source_url\": \"https://news.example.com/vertexai.io/20260719023929\", \"source_name\": \"Bloomberg\", \"sentiment\": 0.76}"
+  },
+  {
+    "company_name": "Nebula AI",
+    "published_at": "2026-07-19T02:39:29Z",
+    "payload": "{\"headline\": \"appoints new CTO from Meta\", \"source_url\": \"https://news.example.com/nebula.ai/20260719023929\", \"source_name\": \"Bloomberg\", \"sentiment\": 0.87}"
+  },
+  {
+    "company_name": "DataCortex",
+    "published_at": "2026-07-19T04:39:29Z",
+    "payload": "{\"headline\": \"hires 31 new engineers from Microsoft\", \"source_url\": \"https://news.example.com/datacortex.io/20260719043929\", \"source_name\": \"Bloomberg\", \"sentiment\": 0.08}"
+  },
+  {
+    "company_name": "",
+    "published_at": "2026-07-19T10:00:00Z",
+    "payload": "{}"
+  },
+  {
+    "published_at": "2026-07-19T11:00:00Z",
+    "payload": "{}"
+  }
+]

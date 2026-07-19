@@ -1,0 +1,52 @@
+[
+  {
+    "company_name": "Quantum Labs",
+    "published_at": "2026-07-18T08:39:29Z",
+    "payload": "{\"headline\": \"announces partnership with Nautilus Analytics\", \"source_url\": \"https://news.example.com/quantumlabs.com/20260718083929\", \"source_name\": \"Reuters\", \"sentiment\": -0.78}"
+  },
+  {
+    "company_name": "Nebula AI",
+    "published_at": "2026-07-18T08:39:29Z",
+    "payload": "{\"headline\": \"opens new office in SF\", \"source_url\": \"https://news.example.com/nebula.ai/20260718083929\", \"source_name\": \"Bloomberg\", \"sentiment\": 0.32}"
+  },
+  {
+    "company_name": "DataCortex",
+    "published_at": "2026-07-18T08:39:29Z",
+    "payload": "{\"headline\": \"reports 191% revenue growth in Q2\", \"source_url\": \"https://news.example.com/datacortex.io/20260718083929\", \"source_name\": \"Bloomberg\", \"sentiment\": -0.13}"
+  },
+  {
+    "company_name": "Nebula AI",
+    "published_at": "2026-07-18T10:39:29Z",
+    "payload": "{\"headline\": \"releases open-source data framework\", \"source_url\": \"https://news.example.com/nebula.ai/20260718103929\", \"source_name\": \"Reuters\", \"sentiment\": -0.32}"
+  },
+  {
+    "company_name": "Vertex AI Systems",
+    "published_at": "2026-07-18T12:39:29Z",
+    "payload": "{\"headline\": \"hires 40 new engineers from Meta\", \"source_url\": \"https://news.example.com/vertexai.io/20260718123929\", \"source_name\": \"Bloomberg\", \"sentiment\": 0.38}"
+  },
+  {
+    "company_name": "Nautilus Analytics",
+    "published_at": "2026-07-18T16:39:29Z",
+    "payload": "{\"headline\": \"hires 17 new engineers from Meta\", \"source_url\": \"https://news.example.com/nautilus.ai/20260718163929\", \"source_name\": \"VentureBeat\", \"sentiment\": -0.4}"
+  },
+  {
+    "company_name": "Quantum Labs",
+    "published_at": "2026-07-18T16:39:29Z",
+    "payload": "{\"headline\": \"raises $$499M in Seed funding round\", \"source_url\": \"https://news.example.com/quantumlabs.com/20260718163929\", \"source_name\": \"Reuters\", \"sentiment\": -0.63}"
+  },
+  {
+    "company_name": "Nebula AI",
+    "published_at": "2026-07-18T16:39:29Z",
+    "payload": "{\"headline\": \"releases open-source data framework\", \"source_url\": \"https://news.example.com/nebula.ai/20260718163929\", \"source_name\": \"Bloomberg\", \"sentiment\": -0.1}"
+  },
+  {
+    "company_name": "Synthwave ML",
+    "published_at": "2026-07-18T20:39:29Z",
+    "payload": "{\"headline\": \"raises $$210M in Series C funding round\", \"source_url\": \"https://news.example.com/synthwave-ml.com/20260718203929\", \"source_name\": \"VentureBeat\", \"sentiment\": -0.15}"
+  },
+  {
+    "company_name": "DataCortex",
+    "published_at": "2026-07-18T22:39:29Z",
+    "payload": "{\"headline\": \"announces partnership with Synthwave ML\", \"source_url\": \"https://news.example.com/datacortex.io/20260718223929\", \"source_name\": \"TechCrunch\", \"sentiment\": 0.2}"
+  }
+]

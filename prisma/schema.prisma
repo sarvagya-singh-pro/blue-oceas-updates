@@ -1,0 +1,297 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Clerk-synced User model (source of truth: Clerk)
+model User {
+  id               String        @id @default(cuid())
+  clerkId          String        @unique // Clerk user ID
+  email            String        @unique
+  name             String
+  avatar           String?
+  role             UserRole      @default(MEMBER)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  
+  // Clerk-synced organization membership
+  clerkOrganizationId  String?
+  
+  // Relationships
+  organizations    OrganizationMember[]
+  notifications    Notification[]
+  
+  @@map("users")
+  @@index([email])
+  @@index([clerkId])
+  @@index([clerkOrganizationId])
+}
+
+// Clerk-synced Organization model
+model Organization {
+  id               String        @id @default(cuid())
+  clerkOrgId       String        @unique // Clerk organization ID
+  name             String
+  slug             String        @unique
+  plan             PlanType      @default(STARTER)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  
+  // Relationships
+  members          OrganizationMember[]
+  workspaces       Workspace[]
+  
+  @@map("organizations")
+  @@index([clerkOrgId])
+  @@index([slug])
+}
+
+// Many-to-many join between User and Organization
+model OrganizationMember {
+  id               String        @id @default(cuid())
+  userId           String
+  organizationId   String
+  role             MembershipRole @default(MEMBER)
+  joinedAt         DateTime      @default(now())
+  
+  // Relationships
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, organizationId])
+  @@map("organization_members")
+  @@index([userId])
+  @@index([organizationId])
+}
+
+// Workspace (one-to-one or one-to-many with Organization)
+model Workspace {
+  id               String        @id @default(cuid())
+  organizationId   String
+  name             String
+  industry         String
+  website          String?
+  stage            String        // e.g., "Seed", "Series A", "Series B"
+  country          String
+  teamSize         String        // e.g., "1-10", "11-50", "51-200"
+  revenue          String?       // e.g., "$1.2M", "$12.4M"
+  growth           String?       // e.g., "+34%", "+89%"
+  customers        String?       // e.g., "42", "1,247"
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  
+  // Relationships
+  organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  competitors      Competitor[]
+  watchlists       Watchlist[]
+  
+  @@map("workspaces")
+  @@index([organizationId])
+  @@index([industry])
+  @@index([stage])
+}
+
+// Competitor model matching Competitor Details page
+model Competitor {
+  id               String        @id @default(cuid())
+  workspaceId      String
+  name             String
+  domain           String
+  description      String
+  threatScore      Int           @default(0)
+  growth           Int           @default(0) // percentage
+  logo             String?
+  
+  // Competitor Details fields
+  overview         String?
+  products         String?
+  pricing          String?
+  funding          String?
+  hiring           String?
+  news             String?
+  
+  // Timeline entries stored as JSON
+  timelineEntries  Json?
+  
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  
+  // Relationships
+  workspace        Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  watchlists       WatchlistItem[]
+  
+  @@map("competitors")
+  @@index([workspaceId])
+  @@index([threatScore])
+  @@index([name])
+  @@index([domain])
+}
+
+// Watchlist model
+model Watchlist {
+  id               String        @id @default(cuid())
+  workspaceId      String
+  name             String
+  description      String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  
+  // Relationships
+  workspace        Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  items            WatchlistItem[]
+  
+  @@map("watchlists")
+  @@index([workspaceId])
+  @@index([name])
+}
+
+// Many-to-many join between Watchlist and Competitor/Opportunity/Investor
+model WatchlistItem {
+  id               String        @id @default(cuid())
+  watchlistId      String
+  competitorId     String?
+  // Opportunity and Investor fields would be added in Phase 5
+  // opportunityId   String?
+  // investorId      String?
+  itemType         WatchlistItemType @default(COMPETITOR)
+  addedAt          DateTime      @default(now())
+  notes            String?
+  
+  // Relationships
+  watchlist        Watchlist     @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  competitor       Competitor?   @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  
+  @@unique([watchlistId, competitorId], name: "watchlist_competitor_unique")
+  @@map("watchlist_items")
+  @@index([watchlistId])
+  @@index([competitorId])
+  @@index([itemType])
+}
+
+// Notification model linked to User
+model Notification {
+  id               String        @id @default(cuid())
+  userId           String
+  type             NotificationType
+  message          String
+  read             Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+  
+  // Relationships
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("notifications")
+  @@index([userId, read])
+  @@index([createdAt])
+  @@index([type])
+}
+
+// Pipeline run health metrics (synced from BigQuery pipeline_runs)
+model PipelineRun {
+  id                String   @id @default(cuid())
+  source            String
+  runTime           DateTime
+  recordsProcessed  Int      @default(0)
+  recordsRejected   Int      @default(0)
+  status            String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([source, runTime])
+  @@map("pipeline_runs")
+  @@index([source, runTime(sort: Desc)])
+  @@index([runTime(sort: Desc)])
+}
+
+// Phase 5 pipeline signal tables (synced from BigQuery)
+model TrendSignal {
+  id           String   @id @default(cuid())
+  trendId      String?  @unique
+  keyword      String
+  source       String
+  searchVolume Int?
+  momentum     String?
+  relatedQueries Json?
+  observedAt   DateTime
+  ingestedAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("trend_signals")
+  @@index([source, observedAt(sort: Desc)])
+}
+
+model MarketSignal {
+  id            String   @id @default(cuid())
+  signalId      String?  @unique
+  source        String
+  entityType    String
+  entityId      String
+  signalType    String
+  payload       Json
+  sentiment     Float?
+  relevanceScore Float?
+  observedAt    DateTime
+  ingestedAt    DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("market_signals")
+  @@index([source, entityType, observedAt(sort: Desc)])
+}
+
+model FundingEvent {
+  id           String   @id @default(cuid())
+  eventId      String?  @unique
+  companyName  String
+  roundType    String?
+  amountUsd    Float?
+  investors    Json?
+  announcedAt  DateTime
+  source       String
+  sourceUrl    String?
+  ingestedAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("funding_events")
+  @@index([source, announcedAt(sort: Desc)])
+}
+
+// Competitor rollup/signal aggregation is stored in the existing `competitors` table.
+// Use the Competitor model above for app-facing competitor records.
+
+// Enums
+enum UserRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum PlanType {
+  STARTER
+  GROWTH
+  ENTERPRISE
+}
+
+enum WatchlistItemType {
+  COMPETITOR
+  OPPORTUNITY
+  INVESTOR
+}
+
+enum NotificationType {
+  COMPETITOR
+  FUNDING
+  TREND
+  AI
+}

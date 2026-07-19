@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Blue Ocean — Strategic Intelligence Platform
 
-## Getting Started
+Next.js 15 App Router project with JWT + OAuth authentication, light theme, and full dashboard.
 
-First, run the development server:
+## Setup
 
+1. Copy `.env.local.example` to `.env.local` and fill in your secrets:
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.local.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. Generate JWT secrets:
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+3. Install dependencies:
+```bash
+npm install
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+4. Run dev server:
+```bash
+npm run dev
+```
 
-## Learn More
+## Auth Setup
 
-To learn more about Next.js, take a look at the following resources:
+### JWT (Built-in)
+- Email/password login via `/api/auth/login`
+- Registration via `/api/auth/register`
+- Access tokens (15min) + refresh tokens (7 days) via HTTP-only cookies
+- Middleware protects all `/dashboard` and app routes
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### OAuth (Google)
+1. Create credentials at [Google Cloud Console](https://console.cloud.google.com/)
+2. Add `http://localhost:3000/api/auth/oauth/callback` as authorized redirect URI
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project Structure
 
-## Deploy on Vercel
+```
+app/
+  (auth)/           # Public auth pages (login, register, forgot-password)
+  (app)/            # Protected app pages with sidebar layout
+  (marketing)/      # Public marketing pages (landing, pricing, faq)
+  api/auth/         # Auth API routes
+components/
+  auth/             # AuthProvider context
+  layout/           # Sidebar, AppHeader
+lib/
+  auth.ts           # JWT encrypt/decrypt, session management
+  db.ts             # In-memory user store (replace with real DB)
+  utils.ts          # cn(), formatters
+types/              # TypeScript interfaces
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Pages Implemented
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+All 35 screens from the design system:
+- **Public**: Landing, Login, Register, Forgot Password, Pricing, FAQ
+- **App**: Dashboard, Competitor Explorer/Details, Market Intelligence, Trend Explorer, Opportunity Discovery, Threat Center, Customer Intelligence, Funding Intelligence, AI Copilot, Strategy Simulator, Executive Briefings, Reports, Company Workspace, Search, Notifications
+- **Settings**: Profile, Organization, Notifications, Integrations, Billing, Security
+
+## Light Theme
+
+All dark theme colors have been inverted to a warm off-white palette:
+- Background: `#F6F5F1` (warm off-white)
+- Cards: `#FFFFFF` (pure white)
+- Borders: `#D4D0C5` (warm gray)
+- Text: `#1A1815` (near-black)
+- Periwinkle brand color preserved as accent

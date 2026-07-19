@@ -1,0 +1,42 @@
+[
+  {
+    "name": "trend_id",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "keyword",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "source",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "search_volume",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "momentum",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "related_queries",
+    "type": "STRING",
+    "mode": "REPEATED"
+  },
+  {
+    "name": "observed_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "ingested_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED"
+  }
+]

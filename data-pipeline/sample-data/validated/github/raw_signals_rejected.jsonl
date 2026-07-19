@@ -1,0 +1,2 @@
+{"source": "github", "entity_type": "technology", "entity_id": "", "signal_type": "repo_activity", "payload": "{}", "observed_at": "2026-07-19T10:00:00+00:00", "ingested_at": "2026-07-19T08:39:32.311923+00:00", "error_message": "missing entity_id"}
+{"source": "github", "entity_type": "technology", "entity_id": "missing-timestamp/repo", "signal_type": "repo_activity", "payload": "{}", "observed_at": "0001-01-01T00:00:00+00:00", "ingested_at": "2026-07-19T08:39:32.311923+00:00", "error_message": "missing observed_at"}

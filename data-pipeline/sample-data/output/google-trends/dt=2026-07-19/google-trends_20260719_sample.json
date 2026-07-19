@@ -1,0 +1,137 @@
+[
+  {
+    "keyword": "Fintech Analytics",
+    "date": "2026-07-19T00:39:28Z",
+    "payload": "{\"search_volume\": 9546, \"trend_direction\": \"up\", \"percent_change\": -16.9, \"region\": \"Global\"}"
+  },
+  {
+    "keyword": "EU Compliance Tooling",
+    "date": "2026-07-19T00:39:28Z",
+    "payload": "{\"search_volume\": 8921, \"trend_direction\": \"stable\", \"percent_change\": 43.5, \"region\": \"EU\"}"
+  },
+  {
+    "keyword": "Edge Computing",
+    "date": "2026-07-19T00:39:28Z",
+    "payload": "{\"search_volume\": 5509, \"trend_direction\": \"stable\", \"percent_change\": -9.2, \"region\": \"US\"}"
+  },
+  {
+    "keyword": "AI Infrastructure",
+    "date": "2026-07-19T01:39:28Z",
+    "payload": "{\"search_volume\": 2185, \"trend_direction\": \"up\", \"percent_change\": 4.7, \"region\": \"Global\"}"
+  },
+  {
+    "keyword": "Responsible AI",
+    "date": "2026-07-19T01:39:28Z",
+    "payload": "{\"search_volume\": 4800, \"trend_direction\": \"up\", \"percent_change\": 5.9, \"region\": \"APAC\"}"
+  },
+  {
+    "keyword": "Real-time Analytics",
+    "date": "2026-07-19T01:39:28Z",
+    "payload": "{\"search_volume\": 7852, \"trend_direction\": \"stable\", \"percent_change\": -27.9, \"region\": \"US\"}"
+  },
+  {
+    "keyword": "AI Infrastructure",
+    "date": "2026-07-19T02:39:28Z",
+    "payload": "{\"search_volume\": 5591, \"trend_direction\": \"up\", \"percent_change\": 56.4, \"region\": \"EU\"}"
+  },
+  {
+    "keyword": "EU Compliance Tooling",
+    "date": "2026-07-19T02:39:28Z",
+    "payload": "{\"search_volume\": 3362, \"trend_direction\": \"up\", \"percent_change\": -46.8, \"region\": \"EU\"}"
+  },
+  {
+    "keyword": "EU Compliance Tooling",
+    "date": "2026-07-19T03:39:28Z",
+    "payload": "{\"search_volume\": 190, \"trend_direction\": \"up\", \"percent_change\": 51.2, \"region\": \"EU\"}"
+  },
+  {
+    "keyword": "Legacy BI Platforms",
+    "date": "2026-07-19T03:39:28Z",
+    "payload": "{\"search_volume\": 8586, \"trend_direction\": \"down\", \"percent_change\": -43.5, \"region\": \"EU\"}"
+  },
+  {
+    "keyword": "Quantum ML",
+    "date": "2026-07-19T03:39:28Z",
+    "payload": "{\"search_volume\": 2284, \"trend_direction\": \"down\", \"percent_change\": 36.8, \"region\": \"APAC\"}"
+  },
+  {
+    "keyword": "Responsible AI",
+    "date": "2026-07-19T04:39:28Z",
+    "payload": "{\"search_volume\": 4150, \"trend_direction\": \"stable\", \"percent_change\": -13.9, \"region\": \"Global\"}"
+  },
+  {
+    "keyword": "Data Mesh",
+    "date": "2026-07-19T04:39:28Z",
+    "payload": "{\"search_volume\": 1369, \"trend_direction\": \"stable\", \"percent_change\": -12.9, \"region\": \"APAC\"}"
+  },
+  {
+    "keyword": "Fintech Analytics",
+    "date": "2026-07-19T05:39:28Z",
+    "payload": "{\"search_volume\": 2571, \"trend_direction\": \"up\", \"percent_change\": -0.2, \"region\": \"EU\"}"
+  },
+  {
+    "keyword": "Legacy BI Platforms",
+    "date": "2026-07-19T05:39:28Z",
+    "payload": "{\"search_volume\": 6778, \"trend_direction\": \"down\", \"percent_change\": 20.5, \"region\": \"Global\"}"
+  },
+  {
+    "keyword": "Edge Computing",
+    "date": "2026-07-19T05:39:28Z",
+    "payload": "{\"search_volume\": 6983, \"trend_direction\": \"down\", \"percent_change\": 67.6, \"region\": \"US\"}"
+  },
+  {
+    "keyword": "Data Mesh",
+    "date": "2026-07-19T05:39:28Z",
+    "payload": "{\"search_volume\": 5863, \"trend_direction\": \"down\", \"percent_change\": 48.0, \"region\": \"Global\"}"
+  },
+  {
+    "keyword": "Edge Computing",
+    "date": "2026-07-19T06:39:28Z",
+    "payload": "{\"search_volume\": 8056, \"trend_direction\": \"up\", \"percent_change\": 0.6, \"region\": \"Global\"}"
+  },
+  {
+    "keyword": "Legacy BI Platforms",
+    "date": "2026-07-19T07:39:28Z",
+    "payload": "{\"search_volume\": 7122, \"trend_direction\": \"up\", \"percent_change\": 62.7, \"region\": \"EU\"}"
+  },
+  {
+    "keyword": "Edge Computing",
+    "date": "2026-07-19T07:39:28Z",
+    "payload": "{\"search_volume\": 6311, \"trend_direction\": \"down\", \"percent_change\": -22.5, \"region\": \"APAC\"}"
+  },
+  {
+    "keyword": "MLOps",
+    "date": "2026-07-19T07:39:28Z",
+    "payload": "{\"search_volume\": 7006, \"trend_direction\": \"down\", \"percent_change\": 58.5, \"region\": \"Global\"}"
+  },
+  {
+    "keyword": "Data Mesh",
+    "date": "2026-07-19T07:39:28Z",
+    "payload": "{\"search_volume\": 8937, \"trend_direction\": \"up\", \"percent_change\": 80.0, \"region\": \"APAC\"}"
+  },
+  {
+    "keyword": "Real-time Analytics",
+    "date": "2026-07-19T07:39:28Z",
+    "payload": "{\"search_volume\": 1224, \"trend_direction\": \"stable\", \"percent_change\": -44.8, \"region\": \"US\"}"
+  },
+  {
+    "keyword": "",
+    "date": "2026-07-19T10:00:00Z",
+    "payload": "{}"
+  },
+  {
+    "keyword": "Broken Trend",
+    "date": "not-a-date",
+    "payload": "{}"
+  },
+  {
+    "keyword": "AI Infrastructure",
+    "date": "2026-07-19T08:39:28Z",
+    "payload": "{\"search_volume\": 100, \"trend_direction\": \"up\"}"
+  },
+  {
+    "keyword": "AI Infrastructure",
+    "date": "2026-07-19T08:39:28Z",
+    "payload": "{\"search_volume\": 999, \"trend_direction\": \"up\"}"
+  }
+]
