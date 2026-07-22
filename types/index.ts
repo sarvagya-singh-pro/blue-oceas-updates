@@ -200,6 +200,8 @@ export interface ThreatEvent {
   risk: 'high' | 'medium' | 'low';
   description: string;
   date: Date;
+  title?: string;
+  source?: string;
 }
 
 export interface FundingEvent {

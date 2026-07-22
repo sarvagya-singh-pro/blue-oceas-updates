@@ -1,5 +1,29 @@
+import "dotenv/config";
 import { PrismaClient } from '@prisma/client'
-const prisma = new PrismaClient()
+import { Pool } from "pg";
+import { PrismaPg } from "@prisma/adapter-pg";
+
+// Create a standalone PrismaClient for seeding with proper Prisma 7.x config
+const connectionString = process.env.DATABASE_URL;
+
+if (!connectionString) {
+  console.error("DATABASE_URL is not set. Please set it in your .env file or environment.");
+  process.exit(1);
+}
+
+const pool = new Pool({
+  connectionString,
+  connectionTimeoutMillis: 5000,
+  idleTimeoutMillis: 30000,
+  max: 10,
+});
+
+const adapter = new PrismaPg(pool);
+
+const prisma = new PrismaClient({
+  adapter,
+  log: ["error"],
+});
 
 async function main() {
   console.log('Seeding database...')
@@ -86,6 +110,7 @@ async function main() {
     update: {},
     create: {
       id: 'ws-1',
+      companyId: 'comp-acme-workspace',
       organizationId: acme.id,
       name: 'Acme Corporation',
       industry: 'Enterprise AI Analytics',
@@ -104,6 +129,7 @@ async function main() {
     update: {},
     create: {
       id: 'ws-2',
+      companyId: 'comp-demo-workspace',
       organizationId: demoOrg.id,
       name: 'Blue Ocean Demo',
       industry: 'Competitive Intelligence',
@@ -122,6 +148,7 @@ async function main() {
     {
       id: 'comp-1',
       workspaceId: wsAcme.id,
+      companyId: wsAcme.companyId!,
       name: 'Nautilus Analytics',
       domain: 'nautilus.ai',
       description: 'Enterprise analytics platform with AI-powered insights',
@@ -145,6 +172,7 @@ async function main() {
     {
       id: 'comp-2',
       workspaceId: wsAcme.id,
+      companyId: wsAcme.companyId!,
       name: 'Vertex AI Systems',
       domain: 'vertexai.io',
       description: 'ML infrastructure and model deployment platform',
@@ -167,6 +195,7 @@ async function main() {
     {
       id: 'comp-3',
       workspaceId: wsAcme.id,
+      companyId: wsAcme.companyId!,
       name: 'Quantum Labs',
       domain: 'quantumlabs.com',
       description: 'Quantum computing research and commercial applications',
@@ -188,6 +217,7 @@ async function main() {
     {
       id: 'comp-4',
       workspaceId: wsAcme.id,
+      companyId: wsAcme.companyId!,
       name: 'Nebula AI',
       domain: 'nebula.ai',
       description: 'Early-stage AI tooling for SMB analytics',
@@ -218,16 +248,16 @@ async function main() {
 
   // ── 6. Watchlists ─────────────────────────────────────────────────────────
   const watchlists = [
-    { id: 'wl-1', name: 'Direct Competitors', workspaceId: wsAcme.id, competitorIds: ['comp-1', 'comp-2'] },
-    { id: 'wl-2', name: 'Funding Targets', workspaceId: wsAcme.id, competitorIds: ['comp-3'] },
-    { id: 'wl-3', name: 'Partnership Leads', workspaceId: wsAcme.id, competitorIds: ['comp-4'] },
+    { id: 'wl-1', name: 'Direct Competitors', workspaceId: wsAcme.id, companyId: wsAcme.companyId!, competitorIds: ['comp-1', 'comp-2'] },
+    { id: 'wl-2', name: 'Funding Targets', workspaceId: wsAcme.id, companyId: wsAcme.companyId!, competitorIds: ['comp-3'] },
+    { id: 'wl-3', name: 'Partnership Leads', workspaceId: wsAcme.id, companyId: wsAcme.companyId!, competitorIds: ['comp-4'] },
   ]
 
   for (const wl of watchlists) {
     await prisma.watchlist.upsert({
       where: { id: wl.id },
-      update: { name: wl.name, workspaceId: wl.workspaceId },
-      create: { id: wl.id, name: wl.name, workspaceId: wl.workspaceId },
+      update: { name: wl.name, workspaceId: wl.workspaceId, companyId: wl.companyId },
+      create: { id: wl.id, name: wl.name, workspaceId: wl.workspaceId, companyId: wl.companyId },
     })
     for (const cId of wl.competitorIds) {
       await prisma.watchlistItem.upsert({

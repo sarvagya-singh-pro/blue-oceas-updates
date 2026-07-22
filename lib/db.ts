@@ -1,19 +1,7 @@
-import { PrismaClient, UserRole } from '@prisma/client';
+import { UserRole } from '@prisma/client';
+import { prisma as sharedPrisma } from '@/lib/prisma';
 
-let prisma: PrismaClient | null = null;
-
-function createPrismaClient() {
-  try {
-    return new PrismaClient({
-      log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
-    });
-  } catch (e) {
-    console.warn('[db] Failed to initialize PrismaClient, using in-memory fallback:', (e as Error).message);
-    return null;
-  }
-}
-
-prisma = createPrismaClient();
+const prisma = process.env.DATABASE_URL ? sharedPrisma : null;
 
 export interface StoredUser {
   id: string;
@@ -73,6 +61,15 @@ export const db = {
     }
 
     return fallback.users.get(id) ?? null;
+  },
+
+  findUserByClerkId: async (clerkId: string): Promise<StoredUser | null> => {
+    if (prisma) {
+      const user = await prisma.user.findUnique({ where: { clerkId } });
+      return user ? toStoredUser(user) : null;
+    }
+
+    return findFallbackUser((u) => u.clerkId === clerkId);
   },
 
   createUser: async (name: string, email: string, role: UserRole = 'MEMBER', clerkId?: string): Promise<StoredUser> => {
@@ -182,7 +179,8 @@ export const db = {
 
   // Enhanced workspace creation with comprehensive company profile
   createEnhancedWorkspace: async (data: {
-    organizationId: string;
+    organizationId?: string;
+    userId?: string;
     name: string;
     industry: string;
     stage: string;
@@ -215,58 +213,67 @@ export const db = {
     if (prisma) {
       // Try to create with extended fields, fallback to basic if schema doesn't support
       try {
-        return await prisma.workspace.create({
-          data: {
-            organizationId: data.organizationId,
-            name: data.name,
-            industry: data.industry,
-            stage: data.stage,
-            country: data.country,
-            teamSize: data.teamSize,
-            website: data.website || null,
-            description: data.description || null,
-            revenue: data.revenue || null,
-            growth: data.growth || null,
-            customers: data.customers || null,
-            // Extended fields (will be stored as JSON in description or metadata field)
-            metadata: JSON.stringify({
-              valueProposition: data.valueProposition,
-              businessModel: data.businessModel,
-              targetMarkets: data.targetMarkets,
-              keyProducts: data.keyProducts,
-              technologies: data.technologies,
-              competitiveAdvantages: data.competitiveAdvantages,
-              threats: data.threats,
-              opportunities: data.opportunities,
-              keyPersonnel: data.keyPersonnel,
-              partnerships: data.partnerships,
-              distributionChannels: data.distributionChannels,
-              fundingHistory: data.fundingHistory,
-              complianceRequirements: data.complianceRequirements,
-              socialMediaHandles: data.socialMediaHandles,
-              autoMonitoringSettings: data.autoMonitoringSettings,
-              dataPrivacyLevel: data.dataPrivacyLevel,
-              profileCompleteness: data.profileCompleteness,
-              autoMonitoringEnabled: data.autoMonitoringEnabled,
-            }),
-          },
+        const createData: any = {
+          name: data.name,
+          industry: data.industry,
+          stage: data.stage,
+          country: data.country,
+          teamSize: data.teamSize,
+          website: data.website || null,
+          description: data.description || null,
+          revenue: data.revenue || null,
+          growth: data.growth || null,
+          customers: data.customers || null,
+        };
+        if (data.organizationId) {
+          createData.organizationId = data.organizationId;
+        }
+        if (data.userId) {
+          createData.userId = data.userId;
+        }
+        createData.metadata = JSON.stringify({
+          valueProposition: data.valueProposition,
+          businessModel: data.businessModel,
+          targetMarkets: data.targetMarkets,
+          keyProducts: data.keyProducts,
+          technologies: data.technologies,
+          competitiveAdvantages: data.competitiveAdvantages,
+          threats: data.threats,
+          opportunities: data.opportunities,
+          keyPersonnel: data.keyPersonnel,
+          partnerships: data.partnerships,
+          distributionChannels: data.distributionChannels,
+          fundingHistory: data.fundingHistory,
+          complianceRequirements: data.complianceRequirements,
+          socialMediaHandles: data.socialMediaHandles,
+          autoMonitoringSettings: data.autoMonitoringSettings,
+          dataPrivacyLevel: data.dataPrivacyLevel,
+          profileCompleteness: data.profileCompleteness,
+          autoMonitoringEnabled: data.autoMonitoringEnabled,
         });
+        return await prisma.workspace.create({ data: createData });
       } catch (error) {
         console.log('Enhanced fields not supported, using basic workspace creation');
+        const basicData: any = {
+          name: data.name,
+          industry: data.industry,
+          stage: data.stage,
+          country: data.country,
+          teamSize: data.teamSize,
+          website: data.website || null,
+          description: data.description || null,
+          revenue: data.revenue || null,
+          growth: data.growth || null,
+          customers: data.customers || null,
+        };
+        if (data.organizationId) {
+          basicData.organizationId = data.organizationId;
+        }
+        if (data.userId) {
+          basicData.userId = data.userId;
+        }
         return await prisma.workspace.create({
-          data: {
-            organizationId: data.organizationId,
-            name: data.name,
-            industry: data.industry,
-            stage: data.stage,
-            country: data.country,
-            teamSize: data.teamSize,
-            website: data.website || null,
-            description: data.description || null,
-            revenue: data.revenue || null,
-            growth: data.growth || null,
-            customers: data.customers || null,
-          },
+          data: basicData,
         });
       }
     }
@@ -275,6 +282,7 @@ export const db = {
     return {
       id: `workspace-${Date.now()}`,
       organizationId: data.organizationId,
+      userId: data.userId,
       name: data.name,
       industry: data.industry,
       stage: data.stage,
@@ -312,13 +320,86 @@ export const db = {
 
   findWorkspaceByOrganization: async (organizationId: string) => {
     if (prisma) {
-      return prisma.workspace.findFirst({
-        where: { organizationId },
-        include: {
-          competitors: true,
-          watchlists: true,
-        },
-      });
+      try {
+        return await prisma.workspace.findFirst({
+          where: { organizationId },
+          include: {
+            competitors: true,
+            watchlists: true,
+          },
+        });
+      } catch (error) {
+        console.error('Prisma findWorkspaceByOrganization error:', error);
+        try {
+          return await prisma.$queryRaw`
+            SELECT * FROM workspaces WHERE "organizationId" = ${organizationId} LIMIT 1
+          `;
+        } catch (rawError) {
+          console.error('Raw workspace query error:', rawError);
+          return null;
+        }
+      }
+    }
+
+    // Fallback: return null (no workspace found)
+    return null;
+  },
+
+  findWorkspaceById: async (id: string) => {
+    if (prisma) {
+      try {
+        return await prisma.workspace.findUnique({
+          where: { id },
+          include: {
+            competitors: true,
+            watchlists: true,
+          },
+        });
+      } catch (error) {
+        console.error('Prisma findWorkspaceById error:', error);
+        try {
+          return await prisma.$queryRaw`
+            SELECT * FROM workspaces WHERE id = ${id} LIMIT 1
+          `;
+        } catch (rawError) {
+          console.error('Raw workspace by id query error:', rawError);
+          return null;
+        }
+      }
+    }
+
+    // Fallback: return null (workspace not found)
+    return null;
+  },
+
+  getMostRecentWorkspace: async (userId?: string) => {
+    if (prisma) {
+      try {
+        const whereClause: any = userId ? { userId } : {};
+        return await prisma.workspace.findFirst({
+          where: whereClause,
+          orderBy: { createdAt: 'desc' },
+          include: {
+            competitors: true,
+            watchlists: true,
+          },
+        });
+      } catch (error) {
+        console.error('Prisma getMostRecentWorkspace error:', error);
+        try {
+          if (userId) {
+            return await prisma.$queryRaw`
+              SELECT * FROM workspaces WHERE "userId" = ${userId} ORDER BY "createdAt" DESC LIMIT 1
+            `;
+          }
+          return await prisma.$queryRaw`
+            SELECT * FROM workspaces ORDER BY "createdAt" DESC LIMIT 1
+          `;
+        } catch (rawError) {
+          console.error('Raw most recent workspace query error:', rawError);
+          return null;
+        }
+      }
     }
 
     // Fallback: return null (no workspace found)
@@ -378,7 +459,7 @@ export const db = {
             description: data.description || '',
             threatScore: 0,
             growth: 0,
-            metadata: JSON.stringify({
+            overview: JSON.stringify({
               monitoringEnabled: data.monitoringEnabled || true,
               alertKeywords: data.alertKeywords,
               autoDetectionEnabled: true,

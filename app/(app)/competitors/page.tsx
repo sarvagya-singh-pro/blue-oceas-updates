@@ -1,22 +1,25 @@
-import { verifySession } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import { Users, TrendingUp, Search } from 'lucide-react';
 
 export default async function CompetitorsPage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
-  let competitors: any[] = [];
-  try {
-    const base = process.env.NEXT_PUBLIC_APP_URL || '';
-    const res = await fetch(`${base}/api/data/competitors?limit=20`, { next: { revalidate: 60 } });
-    if (res.ok) {
-      const json = await res.json();
-      competitors = json.data || [];
-    }
-  } catch (e) {
-    console.warn('Failed to load competitors:', e);
-  }
+   let competitors: any[] = [];
+   try {
+     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+     const res = await fetch(`${baseUrl}/api/data/competitors?limit=20`, { 
+       next: { revalidate: 60 },
+       cache: 'no-store',
+     });
+     if (res.ok) {
+       const json = await res.json();
+       competitors = json.data || [];
+     }
+   } catch (e) {
+     console.warn('Failed to load competitors:', e);
+   }
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

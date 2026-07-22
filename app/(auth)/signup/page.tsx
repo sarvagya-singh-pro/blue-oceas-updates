@@ -1,6 +1,8 @@
 import { SignUp } from '@clerk/nextjs';
 import Link from 'next/link';
-import { Target, Fish } from 'lucide-react';
+import { Target, FishSymbol } from 'lucide-react';
+
+export const dynamic = 'force-dynamic';
 
 export default function SignUpPage() {
   return (
@@ -11,7 +13,7 @@ export default function SignUpPage() {
           <div className="mb-10">
             <Link href="/" className="flex items-center gap-2 mb-8">
               <div className="w-8 h-8 bg-periwinkle rounded-card flex items-center justify-center">
-                <Fish className="w-4 h-4 text-white" />
+                <FishSymbol className="w-4 h-4 text-white" />
               </div>
               <span className="font-sans font-semibold text-lg text-ink-800">Blue Ocean</span>
             </Link>
@@ -20,7 +22,8 @@ export default function SignUpPage() {
           </div>
 
           <SignUp 
-            routing="hash" 
+            routing="path"
+            path="/signup"
             forceRedirectUrl="/register"
             appearance={{
               elements: {

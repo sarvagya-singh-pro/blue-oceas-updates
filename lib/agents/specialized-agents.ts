@@ -2,6 +2,7 @@
  * Specialized Agent Implementations - Real autonomous agents with external data sources
  */
 
+import { GoogleGenAI } from '@google/genai';
 import { UnifiedAgent, CompanyContext, IntelligenceData, DataSourceConfig } from './unified-agent-system';
 
 // ===========================
@@ -16,35 +17,11 @@ export class CompetitorIntelligenceAgent extends UnifiedAgent {
   protected async initializeDataSources(): Promise<void> {
     const sources: DataSourceConfig[] = [
       {
-        name: 'news-api',
-        type: 'api',
-        endpoint: 'https://newsapi.org/v2/everything',
-        apiKey: process.env.NEWS_API_KEY,
-        rateLimit: 100, // requests per minute
-        enabled: !!process.env.NEWS_API_KEY
-      },
-      {
         name: 'reddit',
         type: 'api', 
         endpoint: 'https://www.reddit.com',
         rateLimit: 60,
         enabled: true
-      },
-      {
-        name: 'crunchbase',
-        type: 'api',
-        endpoint: 'https://api.crunchbase.com/v3.1',
-        apiKey: process.env.CRUNCHBASE_API_KEY,
-        rateLimit: 50,
-        enabled: !!process.env.CRUNCHBASE_API_KEY
-      },
-      {
-        name: 'google-search',
-        type: 'api',
-        endpoint: 'https://serpapi.com/search.json',
-        apiKey: process.env.SERPAPI_KEY,
-        rateLimit: 100,
-        enabled: !!process.env.SERPAPI_KEY
       }
     ];
 
@@ -63,96 +40,67 @@ export class CompetitorIntelligenceAgent extends UnifiedAgent {
 
   protected async gatherRawData(): Promise<any[]> {
     const rawData: any[] = [];
-
-    // Gather data for each competitor
+    
     for (const competitor of this.context.competitors) {
-      try {
-        // News mentions
-        const newsData = await this.dataSources.fetchData('news-api', {
-          query: `"${competitor}" AND (funding OR product OR launch OR partnership)`,
-          from: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString() // Last 7 days
+      const aiGeneratedData = await this.generateAIData(competitor);
+      if (aiGeneratedData) {
+        rawData.push({
+          type: 'ai_generated',
+          competitor,
+          source: 'google-ai-agent',
+          data: aiGeneratedData,
+          generatedAt: new Date()
         });
-        
-        if (newsData?.articles) {
-          rawData.push(...newsData.articles.map((article: any) => ({
-            type: 'news',
-            competitor,
-            source: article.source?.name || 'Unknown',
-            title: article.title,
-            description: article.description,
-            url: article.url,
-            publishedAt: article.publishedAt,
-            content: article.content
-          })));
-        }
-
-        // Reddit discussions
-        const redditData = await this.dataSources.fetchData('reddit', {
-          subreddit: 'technology',
-          query: competitor
-        });
-        
-        if (redditData?.data?.children) {
-          rawData.push(...redditData.data.children.map((post: any) => ({
-            type: 'social',
-            competitor,
-            source: 'Reddit',
-            title: post.data.title,
-            description: post.data.selftext,
-            url: `https://reddit.com${post.data.permalink}`,
-            score: post.data.score,
-            comments: post.data.num_comments,
-            created: new Date(post.data.created_utc * 1000)
-          })));
-        }
-
-        // Company information from Crunchbase
-        const companyData = await this.dataSources.fetchData('crunchbase', {
-          organizationName: competitor.toLowerCase().replace(/\s+/g, '-')
-        });
-        
-        if (companyData?.properties) {
-          rawData.push({
-            type: 'company_info',
-            competitor,
-            source: 'Crunchbase',
-            data: {
-              description: companyData.properties.short_description,
-              founded: companyData.properties.founded_on,
-              headquarters: companyData.properties.headquarters_regions,
-              employees: companyData.properties.num_employees_enum,
-              funding: companyData.properties.total_funding_usd,
-              website: companyData.properties.website
-            }
-          });
-        }
-
-        // Google search for recent company updates
-        const searchData = await this.dataSources.fetchData('google-search', {
-          q: `"${competitor}" site:${competitor.toLowerCase().replace(/\s+/g, '')}.com`,
-          engine: 'google',
-          num: 10
-        });
-        
-        if (searchData?.organic_results) {
-          rawData.push(...searchData.organic_results.map((result: any) => ({
-            type: 'web_mention',
-            competitor,
-            source: 'Google Search',
-            title: result.title,
-            snippet: result.snippet,
-            url: result.link,
-            position: result.position
-          })));
-        }
-
-      } catch (error) {
-        console.warn(`Error gathering data for ${competitor}:`, error);
-        // Continue with other competitors
       }
     }
-
+    
     return rawData;
+  }
+  
+  private async generateAIData(competitor: string): Promise<any> {
+    try {
+      if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY && !process.env.GOOGLE_CLOUD_PROJECT) return null;
+      
+      const useVertex = process.env.GOOGLE_CLOUD_PROJECT && process.env.GOOGLE_CLOUD_LOCATION;
+      let client: any;
+      if (useVertex) {
+        client = new GoogleGenAI({
+          project: process.env.GOOGLE_CLOUD_PROJECT!,
+          location: process.env.GOOGLE_CLOUD_LOCATION!,
+          vertexai: true,
+          googleAuthOptions: {
+            scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+          },
+        });
+      } else {
+        client = new GoogleGenAI({
+          apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY
+        });
+      }
+      
+      const chat = client.chats.create({
+        model: 'gemini-2.5-flash',
+        config: {
+          systemInstruction: `You are a competitive intelligence analyst. Search the web for recent data to generate realistic competitor data for strategic analysis.`,
+          temperature: 0.7,
+          tools: [{ googleSearch: {} }]
+        },
+      });
+
+      const response = await chat.sendMessage({
+        message: `Search the web and generate competitive intelligence data for "${competitor}" in the ${this.context.industry} industry. 
+        Return JSON with: { "name": "${competitor}", "domain": "${competitor.toLowerCase().replace(/\s+/g, '')}.com", "summary": "brief overview", "description": "detailed description based on latest news", "threats": ["list of competitive threats"], "strengths": ["list of strengths"], "weaknesses": ["list of weaknesses"], "recentDevelopments": ["list of recent news/developments"], "marketPosition": "description of market position", "fundingStatus": "description of funding situation", "growth": 5-50 }`
+      });
+      
+      const text = response.text;
+      if (!text) return null;
+      
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      return jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+    } catch (error) {
+      console.error(`Failed to generate AI data for ${competitor}:`, error);
+      return null;
+    }
   }
 
   protected async processRawData(rawData: any[]): Promise<any[]> {
@@ -253,14 +201,6 @@ export class MarketIntelligenceAgent extends UnifiedAgent {
   protected async initializeDataSources(): Promise<void> {
     const sources: DataSourceConfig[] = [
       {
-        name: 'google-trends',
-        type: 'api',
-        endpoint: 'https://serpapi.com/search.json',
-        apiKey: process.env.SERPAPI_KEY,
-        rateLimit: 100,
-        enabled: !!process.env.SERPAPI_KEY
-      },
-      {
         name: 'reddit-trends',
         type: 'api',
         endpoint: 'https://www.reddit.com',
@@ -273,14 +213,6 @@ export class MarketIntelligenceAgent extends UnifiedAgent {
         endpoint: 'https://hn.algolia.com/api/v1',
         rateLimit: 10000,
         enabled: true
-      },
-      {
-        name: 'github-trending',
-        type: 'api',
-        endpoint: 'https://api.github.com',
-        apiKey: process.env.GITHUB_TOKEN,
-        rateLimit: 5000,
-        enabled: !!process.env.GITHUB_TOKEN
       }
     ];
 
@@ -307,97 +239,59 @@ export class MarketIntelligenceAgent extends UnifiedAgent {
       ...this.context.technologies
     ];
 
-    for (const keyword of keywords) {
-      try {
-        // Google Trends data
-        const trendsData = await this.dataSources.fetchData('google-trends', {
-          engine: 'google_trends',
-          q: keyword,
-          data_type: 'TIMESERIES'
-        });
-        
-        if (trendsData?.interest_over_time) {
-          rawData.push({
-            type: 'trend',
-            keyword,
-            source: 'Google Trends',
-            data: trendsData.interest_over_time,
-            region: trendsData.geo || 'Global'
-          });
-        }
-
-        // Reddit trend analysis
-        const redditData = await this.dataSources.fetchData('reddit-trends', {
-          subreddit: 'technology+startups+programming',
-          query: keyword
-        });
-        
-        if (redditData?.data?.children) {
-          rawData.push({
-            type: 'social_trend',
-            keyword,
-            source: 'Reddit',
-            posts: redditData.data.children.length,
-            totalScore: redditData.data.children.reduce((sum: number, post: any) => 
-              sum + post.data.score, 0),
-            avgComments: redditData.data.children.reduce((sum: number, post: any) => 
-              sum + post.data.num_comments, 0) / redditData.data.children.length
-          });
-        }
-
-        // Hacker News mentions
-        const hnData = await this.dataSources.fetchData('hackernews', {
-          query: keyword,
-          tags: 'story',
-          numericFilters: `created_at_i>${Math.floor((Date.now() - 30 * 24 * 60 * 60 * 1000) / 1000)}`
-        });
-        
-        if (hnData?.hits) {
-          rawData.push({
-            type: 'tech_discussion',
-            keyword,
-            source: 'Hacker News',
-            mentions: hnData.hits.length,
-            totalPoints: hnData.hits.reduce((sum: number, hit: any) => sum + hit.points, 0),
-            topStories: hnData.hits.slice(0, 5).map((hit: any) => ({
-              title: hit.title,
-              points: hit.points,
-              comments: hit.num_comments,
-              url: hit.url
-            }))
-          });
-        }
-
-        // GitHub repository trends
-        if (this.context.technologies.includes(keyword)) {
-          const githubData = await this.dataSources.fetchData('github-trending', {
-            q: keyword,
-            sort: 'updated',
-            order: 'desc'
-          });
-          
-          if (githubData?.items) {
-            rawData.push({
-              type: 'technology_adoption',
-              keyword,
-              source: 'GitHub',
-              repositories: githubData.items.slice(0, 10).map((repo: any) => ({
-                name: repo.full_name,
-                stars: repo.stargazers_count,
-                forks: repo.forks_count,
-                language: repo.language,
-                updated: repo.updated_at
-              }))
-            });
-          }
-        }
-
-      } catch (error) {
-        console.warn(`Error gathering market data for ${keyword}:`, error);
-      }
+    // Generate AI-powered market intelligence using Google Search
+    const aiMarketData = await this.generateAIMarketData(keywords);
+    if (aiMarketData) {
+      rawData.push(aiMarketData);
     }
-
+    
     return rawData;
+  }
+  
+  private async generateAIMarketData(keywords: string[]): Promise<any> {
+    try {
+      if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY && !process.env.GOOGLE_CLOUD_PROJECT) return null;
+      
+      const useVertex = process.env.GOOGLE_CLOUD_PROJECT && process.env.GOOGLE_CLOUD_LOCATION;
+      let client: any;
+      if (useVertex) {
+        client = new GoogleGenAI({
+          project: process.env.GOOGLE_CLOUD_PROJECT!,
+          location: process.env.GOOGLE_CLOUD_LOCATION!,
+          vertexai: true,
+          googleAuthOptions: {
+            scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+          },
+        });
+      } else {
+        client = new GoogleGenAI({
+          apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY
+        });
+      }
+      
+      const chat = client.chats.create({
+        model: 'gemini-2.5-flash',
+        config: {
+          systemInstruction: `You are a market intelligence analyst. Search the web for current market trends and data.`,
+          temperature: 0.7,
+          tools: [{ googleSearch: {} }]
+        },
+      });
+
+      const response = await chat.sendMessage({
+        message: `Search the web to generate real market intelligence analysis for keywords: ${keywords.join(', ')} in the ${this.context.industry} industry. 
+        Return JSON with: { "summary": "market overview based on latest search", "trends": [{"keyword": "...", "momentum": "rising/stable/declining", "searchVolume": "high/medium/low", "insights": "..."}], "opportunities": ["..."], "threats": ["..."], "marketSize": "estimated market size" }`
+      });
+      
+      const text = response.text;
+      if (!text) return null;
+      
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      return jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+    } catch (error) {
+      console.error('Failed to generate AI market data:', error);
+      return null;
+    }
   }
 
   protected async processRawData(rawData: any[]): Promise<any[]> {
@@ -476,22 +370,6 @@ export class FundingIntelligenceAgent extends UnifiedAgent {
   protected async initializeDataSources(): Promise<void> {
     const sources: DataSourceConfig[] = [
       {
-        name: 'crunchbase-funding',
-        type: 'api',
-        endpoint: 'https://api.crunchbase.com/v3.1',
-        apiKey: process.env.CRUNCHBASE_API_KEY,
-        rateLimit: 50,
-        enabled: !!process.env.CRUNCHBASE_API_KEY
-      },
-      {
-        name: 'news-funding',
-        type: 'api',
-        endpoint: 'https://newsapi.org/v2/everything',
-        apiKey: process.env.NEWS_API_KEY,
-        rateLimit: 100,
-        enabled: !!process.env.NEWS_API_KEY
-      },
-      {
         name: 'sec-filings',
         type: 'api',
         endpoint: 'https://www.sec.gov/Archives/edgar',
@@ -516,53 +394,83 @@ export class FundingIntelligenceAgent extends UnifiedAgent {
   protected async gatherRawData(): Promise<any[]> {
     const rawData: any[] = [];
 
+    // Try Hacker News for funding discussions
     try {
-      // Recent funding news
-      const fundingNews = await this.dataSources.fetchData('news-funding', {
-        query: `"${this.context.industry}" AND (funding OR investment OR "series A" OR "series B" OR IPO OR acquisition)`,
-        from: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString() // Last 2 weeks
-      });
+      const hnData = await this.dataSources.fetchData('hackernews-api', {
+        query: `${this.context.industry} funding investment`,
+        tags: 'story',
+        numericFilters: `created_at_i>${Math.floor((Date.now() - 14 * 24 * 60 * 60 * 1000) / 1000)}`
+      }).catch(() => null);
       
-      if (fundingNews?.articles) {
-        rawData.push(...fundingNews.articles.map((article: any) => ({
-          type: 'funding_news',
-          source: 'News API',
-          title: article.title,
-          description: article.description,
-          url: article.url,
-          publishedAt: article.publishedAt,
-          sourceName: article.source?.name
-        })));
+      if (hnData?.hits && hnData.hits.length > 0) {
+        rawData.push({
+          type: 'hn_funding_discussions',
+          source: 'Hacker News',
+          discussions: hnData.hits.slice(0, 10).map((hit: any) => ({
+            title: hit.title,
+            points: hit.points,
+            comments: hit.num_comments,
+            url: hit.url
+          }))
+        });
       }
-
-      // Crunchbase funding rounds for industry
-      const cbFunding = await this.dataSources.fetchData('crunchbase-funding', {
-        endpoint: 'funding_rounds',
-        category_groups: this.context.industry.toLowerCase(),
-        updated_since: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
-      });
-      
-      if (cbFunding?.data) {
-        rawData.push(...cbFunding.data.map((round: any) => ({
-          type: 'funding_round',
-          source: 'Crunchbase',
-          company: round.relationships?.funded_organization?.properties?.name,
-          amount: round.properties?.money_raised_usd,
-          roundType: round.properties?.funding_type,
-          announcedOn: round.properties?.announced_on,
-          investors: round.relationships?.investors?.map((inv: any) => inv.properties?.name)
-        })));
-      }
-
-      // SEC filings for public companies
-      // Note: This would require more complex SEC EDGAR API integration
-      // For now, we'll use a simplified approach
-
     } catch (error) {
-      console.warn('Error gathering funding data:', error);
+      // Silently continue
     }
 
+    // Generate AI-powered funding intelligence with search
+    const aiFundingData = await this.generateAIFundingData();
+    if (aiFundingData) {
+      rawData.push(aiFundingData);
+    }
+    
     return rawData;
+  }
+  
+  private async generateAIFundingData(): Promise<any> {
+    try {
+      if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY && !process.env.GOOGLE_CLOUD_PROJECT) return null;
+      
+      const useVertex = process.env.GOOGLE_CLOUD_PROJECT && process.env.GOOGLE_CLOUD_LOCATION;
+      let client: any;
+      if (useVertex) {
+        client = new GoogleGenAI({
+          project: process.env.GOOGLE_CLOUD_PROJECT!,
+          location: process.env.GOOGLE_CLOUD_LOCATION!,
+          vertexai: true,
+          googleAuthOptions: {
+            scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+          },
+        });
+      } else {
+        client = new GoogleGenAI({
+          apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY
+        });
+      }
+      
+      const chat = client.chats.create({
+        model: 'gemini-2.5-flash',
+        config: {
+          systemInstruction: `You are a funding intelligence analyst. Search the web for current investment data.`,
+          temperature: 0.7,
+          tools: [{ googleSearch: {} }]
+        },
+      });
+
+      const response = await chat.sendMessage({
+        message: `Search the web to find real funding intelligence for the ${this.context.industry} industry including competitors: ${this.context.competitors.join(', ')}. 
+        Return JSON with: { "summary": "funding landscape overview based on search", "recentRounds": [{"company": "...", "amount": "...", "roundType": "...", "investors": ["..."], "date": "ISO date"}], "trends": ["..."], "majorInvestors": ["..."], "marketOutlook": "..." }`
+      });
+      
+      const text = response.text;
+      if (!text) return null;
+      
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      return jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+    } catch (error) {
+      console.error('Failed to generate AI funding data:', error);
+      return null;
+    }
   }
 
   protected async processRawData(rawData: any[]): Promise<any[]> {
@@ -661,14 +569,6 @@ export class NewsIntelligenceAgent extends UnifiedAgent {
   protected async initializeDataSources(): Promise<void> {
     const sources: DataSourceConfig[] = [
       {
-        name: 'news-api-general',
-        type: 'api',
-        endpoint: 'https://newsapi.org/v2/everything',
-        apiKey: process.env.NEWS_API_KEY,
-        rateLimit: 100,
-        enabled: !!process.env.NEWS_API_KEY
-      },
-      {
         name: 'techcrunch-rss',
         type: 'feed',
         endpoint: 'https://techcrunch.com/feed/',
@@ -707,37 +607,16 @@ export class NewsIntelligenceAgent extends UnifiedAgent {
       ...this.context.keywords
     ];
 
+    // Try Hacker News
     for (const keyword of keywords) {
       try {
-        // General news
-        const news = await this.dataSources.fetchData('news-api-general', {
-          query: keyword,
-          sortBy: 'publishedAt',
-          from: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString() // Last 3 days
-        });
-        
-        if (news?.articles) {
-          rawData.push(...news.articles.map((article: any) => ({
-            type: 'news_article',
-            keyword,
-            source: article.source?.name || 'Unknown',
-            title: article.title,
-            description: article.description,
-            content: article.content,
-            url: article.url,
-            publishedAt: article.publishedAt,
-            urlToImage: article.urlToImage
-          })));
-        }
-
-        // Hacker News discussions
         const hnData = await this.dataSources.fetchData('hackernews-api', {
           query: keyword,
           tags: 'story',
           numericFilters: `created_at_i>${Math.floor((Date.now() - 7 * 24 * 60 * 60 * 1000) / 1000)}`
-        });
+        }).catch(() => null);
         
-        if (hnData?.hits) {
+        if (hnData?.hits && hnData.hits.length > 0) {
           rawData.push(...hnData.hits.map((hit: any) => ({
             type: 'tech_discussion',
             keyword,
@@ -750,13 +629,64 @@ export class NewsIntelligenceAgent extends UnifiedAgent {
             author: hit.author
           })));
         }
-
       } catch (error) {
-        console.warn(`Error gathering news for ${keyword}:`, error);
+        // Silently continue
       }
     }
 
+    // Generate AI-powered news with search
+    const aiNewsData = await this.generateAINewsData(keywords);
+    if (aiNewsData) {
+      rawData.push(aiNewsData);
+    }
+    
     return rawData;
+  }
+  
+  private async generateAINewsData(keywords: string[]): Promise<any> {
+    try {
+      if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY && !process.env.GOOGLE_CLOUD_PROJECT) return null;
+      
+      const useVertex = process.env.GOOGLE_CLOUD_PROJECT && process.env.GOOGLE_CLOUD_LOCATION;
+      let client: any;
+      if (useVertex) {
+        client = new GoogleGenAI({
+          project: process.env.GOOGLE_CLOUD_PROJECT!,
+          location: process.env.GOOGLE_CLOUD_LOCATION!,
+          vertexai: true,
+          googleAuthOptions: {
+            scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+          },
+        });
+      } else {
+        client = new GoogleGenAI({
+          apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY
+        });
+      }
+      
+      const chat = client.chats.create({
+        model: 'gemini-2.5-flash',
+        config: {
+          systemInstruction: `You are a news intelligence analyst. Search the web for realistic news articles and market updates.`,
+          temperature: 0.7,
+          tools: [{ googleSearch: {} }]
+        },
+      });
+
+      const response = await chat.sendMessage({
+        message: `Search the web to gather recent news intelligence for keywords: ${keywords.join(', ')} in the ${this.context.industry} industry. 
+        Return JSON with: { "articles": [{"title": "...", "summary": "...", "source": "...", "sentiment": "positive/negative/neutral", "relevanceScore": 0-100, "publishedAt": "ISO date"}], "trendingTopics": ["..."], "marketSentiment": "overall market sentiment" }`
+      });
+      
+      const text = response.text;
+      if (!text) return null;
+      
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      return jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+    } catch (error) {
+      console.error('Failed to generate AI news data:', error);
+      return null;
+    }
   }
 
   protected async processRawData(rawData: any[]): Promise<any[]> {
@@ -831,5 +761,86 @@ export class NewsIntelligenceAgent extends UnifiedAgent {
       relevanceScore: Math.min(100, relevanceScore),
       processedAt: new Date()
     };
+  }
+}
+
+// ===========================
+// Patents Intelligence Agent
+// ===========================
+
+export class PatentsIntelligenceAgent extends UnifiedAgent {
+  constructor(context: CompanyContext) {
+    super('patents', context);
+  }
+
+  protected async initializeDataSources(): Promise<void> {
+    const sources: DataSourceConfig[] = [
+      {
+        name: 'news-api',
+        type: 'api',
+        endpoint: 'https://newsapi.org/v2/everything',
+        apiKey: process.env.NEWS_API_KEY,
+        rateLimit: 100,
+        enabled: !!process.env.NEWS_API_KEY,
+      },
+      {
+        name: 'google-search',
+        type: 'api',
+        endpoint: 'https://serpapi.com/search.json',
+        apiKey: process.env.SERPAPI_KEY,
+        rateLimit: 100,
+        enabled: !!process.env.SERPAPI_KEY,
+      },
+    ];
+
+    for (const source of sources) {
+      await this.dataSources.addSource(source);
+    }
+  }
+
+  protected async onStart(): Promise<void> {
+    console.log(`📋 Patent intelligence monitoring for ${this.context.name}`);
+  }
+
+  protected async onStop(): Promise<void> {
+    console.log('🛑 Patents intelligence agent stopped');
+  }
+
+  protected async gatherRawData(): Promise<any[]> {
+    const rawData: any[] = [];
+    const targets = [...this.context.competitors, this.context.name];
+
+    for (const target of targets) {
+      try {
+        const news = await this.dataSources.fetchData('news-api', {
+          query: `"${target}" AND (patent OR "intellectual property" OR trademark OR "patent filing")`,
+          from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+        }).catch(() => null);
+
+        if (news?.articles) {
+          rawData.push(...news.articles.map((article: any) => ({
+            type: 'patent_news',
+            target,
+            source: article.source?.name || 'News',
+            title: article.title,
+            description: article.description,
+            url: article.url,
+            publishedAt: article.publishedAt,
+          })));
+        }
+      } catch (error) {
+        console.warn(`Error gathering patent data for ${target}:`, error);
+      }
+    }
+
+    return rawData;
+  }
+
+  protected async processRawData(rawData: any[]): Promise<any[]> {
+    return rawData.map(item => ({
+      ...item,
+      relevanceScore: 70,
+      processedAt: new Date(),
+    }));
   }
 }

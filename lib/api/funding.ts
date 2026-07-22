@@ -1,48 +1,47 @@
-import type { FundingEvent } from '@/types';
-import { mockDelay } from './mock-delay';
+"use server";
 
-const MOCK_FUNDING: FundingEvent[] = [
-  {
-    id: 'fund-1',
-    company: 'Quantum Labs',
-    round: 'Series C',
-    amount: '$120M',
-    date: new Date('2026-07-18'),
-    investor: 'Sequoia Capital',
-  },
-  {
-    id: 'fund-2',
-    company: 'Nebula AI',
-    round: 'Seed',
-    amount: '$4.5M',
-    date: new Date('2026-07-17'),
-    investor: 'Y Combinator',
-  },
-  {
-    id: 'fund-3',
-    company: 'Vertex AI Systems',
-    round: 'Series B',
-    amount: '$45M',
-    date: new Date('2026-07-10'),
-    investor: 'Accel',
-  },
-  {
-    id: 'fund-4',
-    company: 'Nautilus Analytics',
-    round: 'Series B',
-    amount: '$78M',
-    date: new Date('2026-06-28'),
-    investor: 'Andreessen Horowitz',
-  },
-];
+import type { FundingEvent } from '@/types';
+import { prisma } from '@/lib/prisma';
 
 export async function getFundingEvents(): Promise<FundingEvent[]> {
-  await mockDelay();
-  return MOCK_FUNDING.map((e) => ({ ...e, date: new Date(e.date) }));
+  try {
+    const events = await prisma.fundingEvent.findMany({
+      orderBy: { announcedAt: 'desc' },
+      take: 20
+    });
+    
+    return events.map(e => ({
+      id: e.id,
+      company: e.companyName,
+      round: e.roundType || 'Unknown Round',
+      amount: e.amountUsd ? `$${(e.amountUsd / 1000000).toFixed(1)}M` : 'Undisclosed',
+      date: e.announcedAt,
+      investor: e.investors ? (e.investors as string[]).join(', ') : 'Undisclosed'
+    }));
+  } catch (error) {
+    console.error('Error fetching funding events:', error);
+    return [];
+  }
 }
 
 export async function getFundingEvent(id: string): Promise<FundingEvent | null> {
-  await mockDelay(200);
-  const event = MOCK_FUNDING.find((e) => e.id === id);
-  return event ? { ...event, date: new Date(event.date) } : null;
+  try {
+    const e = await prisma.fundingEvent.findUnique({
+      where: { id }
+    });
+    
+    if (!e) return null;
+    
+    return {
+      id: e.id,
+      company: e.companyName,
+      round: e.roundType || 'Unknown Round',
+      amount: e.amountUsd ? `$${(e.amountUsd / 1000000).toFixed(1)}M` : 'Undisclosed',
+      date: e.announcedAt,
+      investor: e.investors ? (e.investors as string[]).join(', ') : 'Undisclosed'
+    };
+  } catch (error) {
+    console.error(`Error fetching funding event ${id}:`, error);
+    return null;
+  }
 }

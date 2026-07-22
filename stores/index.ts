@@ -1,7 +1,39 @@
-export { useAuthStore } from './use-auth-store';
-export { useWorkspaceStore } from './use-workspace-store';
-export { useNotificationStore } from './use-notification-store';
-export { useDashboardFilterStore } from './use-dashboard-filter-store';
-export { useAIChatStore } from './use-ai-chat-store';
-export { usePreferencesStore } from './use-preferences-store';
-export type { AuthUser, Organization, WorkspaceProfile } from './store-utils';
+import { create, type StateCreator } from 'zustand';
+import { devtools } from 'zustand/middleware';
+
+export const isDev = process.env.NODE_ENV === 'development';
+
+export function createDevtoolsStore<T>(
+  name: string,
+  initializer: StateCreator<T>
+) {
+  return create<T>()(devtools(initializer, { name, enabled: isDev }) as StateCreator<T>);
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  slug: string;
+  plan: 'starter' | 'growth' | 'enterprise';
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  avatar?: string;
+  role: 'owner' | 'admin' | 'member';
+}
+
+export interface WorkspaceProfile {
+  id: string;
+  name: string;
+  industry: string;
+  stage: string;
+  revenue?: string;
+  growth?: string;
+  customers?: string;
+  teamSize?: string;
+}
+
+

@@ -1,5 +1,4 @@
-import { generateObject } from 'ai';
-import { google } from '@ai-sdk/google';
+import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { queryCompetitorNews, queryCompetitorTrends } from './tools';
 
@@ -36,28 +35,85 @@ export async function analyzeCompetitor(competitorName: string): Promise<Competi
     ? allSignals.map(s => `[${s.source}] ${s.payload}`).join('\n')
     : 'No signals found';
 
-  // Generate AI analysis using the gathered signals
-  const { object } = await generateObject({
-    model: google('models/gemini-1.5-pro-latest'),
-    system: `You are a Competitor Intelligence Analyst for Blue Ocean. 
-    Your job is to analyze competitors using internal BigQuery signals.
-    Synthesize the provided signals into a single, high-confidence insight.
-    Always include the source signals in your response.`,
-    prompt: `Analyze: ${competitorName}\n\nData:\n${signalsContext}`,
-    schema: CompetitorAnalysisOutputSchema,
-  });
+  try {
+    // Initialize Google Gen AI client with Vertex AI or Gemini API fallback
+    const useVertex = process.env.GOOGLE_CLOUD_PROJECT && process.env.GOOGLE_CLOUD_LOCATION;
+    
+    let client: GoogleGenAI;
+    if (useVertex) {
+      client = new GoogleGenAI({
+        project: process.env.GOOGLE_CLOUD_PROJECT!,
+        location: process.env.GOOGLE_CLOUD_LOCATION!,
+        vertexai: true,
+        googleAuthOptions: {
+          scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+        },
+      });
+    } else if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+      client = new GoogleGenAI({
+        apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+      });
+    } else {
+      console.warn('⚠️ No Google AI credentials set — skipping competitor analysis. Set GOOGLE_GENERATIVE_AI_API_KEY or GOOGLE_CLOUD_PROJECT + GOOGLE_CLOUD_LOCATION.');
+      return {
+        claim: 'Unable to analyze competitor at this time.',
+        confidence: 0,
+        signals: [],
+      };
+    }
 
-  // Ensure signals are included in output
-  if (object.signals.length === 0 && allSignals.length > 0) {
+    const chat = client.chats.create({
+      model: 'gemini-2.5-flash-lite',
+      config: {
+        systemInstruction: `You are a Competitor Intelligence Analyst for Blue Ocean. Your job is to analyze competitors using internal BigQuery signals. Synthesize the provided signals into a single, high-confidence insight. Always include the source signals in your response.`,
+        temperature: 0.2,
+        responseMimeType: 'application/json',
+      },
+    });
+
+    const prompt = `Analyze: ${competitorName}\n\nData:\n${signalsContext}\n\nRespond with JSON matching this schema:\n${JSON.stringify(CompetitorAnalysisOutputSchema, null, 2)}`;
+
+    const response = await chat.sendMessage({ message: prompt });
+    const text = response.text;
+    
+    if (!text) {
+      return {
+        claim: 'Unable to analyze competitor at this time.',
+        confidence: 0,
+        signals: [],
+      };
+    }
+
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return {
+        claim: 'Unable to analyze competitor at this time.',
+        confidence: 0,
+        signals: [],
+      };
+    }
+
+    const object = JSON.parse(jsonMatch[0]) as CompetitorAnalysisOutput;
+
+    // Ensure signals are included in output
+    if (object.signals.length === 0 && allSignals.length > 0) {
+      return {
+        ...object,
+        signals: allSignals.slice(0, 3).map(s => ({
+          source: s.source,
+          observed_at: s.observed_at,
+          summary: s.payload.substring(0, 200),
+        })),
+      };
+    }
+
+    return object;
+  } catch (error) {
+    console.warn('Competitor analysis AI failed:', error);
     return {
-      ...object,
-      signals: allSignals.slice(0, 3).map(s => ({
-        source: s.source,
-        observed_at: s.observed_at,
-        summary: s.payload.substring(0, 200),
-      })),
+      claim: 'Unable to analyze competitor at this time.',
+      confidence: 0,
+      signals: [],
     };
   }
-
-  return object;
 }

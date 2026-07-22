@@ -469,7 +469,7 @@ export class RegulatoryAgent extends BaseCollectionAgent {
     if (recentHighRelevance.length > 0) {
       gaps.push({
         area: 'Recent Regulatory Changes',
-        priority: 'high',
+        priority: 'high' as const,
         recommendation: `Review ${recentHighRelevance.length} new high-relevance regulatory requirements`
       });
     }
@@ -481,13 +481,17 @@ export class RegulatoryAgent extends BaseCollectionAgent {
       if (urgentDeadlines.length > 0) {
         gaps.push({
           area: 'Upcoming Compliance Deadlines',
-          priority: 'high',
+          priority: 'high' as const,
           recommendation: `${urgentDeadlines.length} compliance deadlines within 30 days`
         });
       }
     }
 
-    return gaps;
+    return gaps as Array<{
+      area: string;
+      priority: 'high' | 'medium' | 'low';
+      recommendation: string;
+    }>;
   }
 
   getRegulatoryTrends(): Array<{
@@ -512,7 +516,7 @@ export class RegulatoryAgent extends BaseCollectionAgent {
       if (count >= 3) {
         trends.push({
           trend: `${agency} Regulatory Activity`,
-          impact: 'increasing',
+          impact: 'increasing' as const,
           description: `${count} new updates from ${agency} in the last 90 days`
         });
       }
@@ -522,12 +526,16 @@ export class RegulatoryAgent extends BaseCollectionAgent {
     if (trends.length === 0) {
       trends.push({
         trend: 'AI and Technology Regulation',
-        impact: 'increasing',
+        impact: 'increasing' as const,
         description: 'Regulatory focus on AI transparency and algorithmic accountability'
       });
     }
 
-    return trends.slice(0, 3);
+    return trends.slice(0, 3) as Array<{
+      trend: string;
+      impact: 'stable' | 'increasing' | 'decreasing';
+      description: string;
+    }>;
   }
 }
 

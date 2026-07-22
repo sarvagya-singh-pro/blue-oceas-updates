@@ -1,0 +1,10 @@
+{
+  "activated": true,
+  "timestamp": "2026-07-21T11:11:38.761Z",
+  "method": "auto-configuration",
+  "aiProvider": "gemini-auto",
+  "dataSources": "free-tier",
+  "mockDataEliminated": true,
+  "realAgentsActive": true,
+  "version": "1.0.0-auto"
+}

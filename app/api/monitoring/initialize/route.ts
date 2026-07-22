@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { unifiedOrchestrator } from '@/lib/agents/orchestrator';
 
 export async function POST(request: NextRequest) {
   try {
@@ -39,11 +40,28 @@ export async function POST(request: NextRequest) {
       geographicFocus: settings.geographicFocus || [],
     };
 
+    // Map UI-facing category names to AgentCategory types for the orchestrator
+    const CATEGORY_MAP: Record<string, string> = {
+      competitorTracking: 'competitor',
+      marketTrends: 'market',
+      fundingEvents: 'funding',
+      talentMovements: 'competitor',
+      patentFilings: 'patents',
+      productLaunches: 'news',
+      pricingChanges: 'competitor',
+      newsMonitoring: 'news',
+      socialSentiment: 'news',
+      acquisitionTargets: 'funding',
+      regulatoryChanges: 'regulatory',
+      technologyTrends: 'trends',
+    };
+
     // Create monitoring jobs based on enabled categories
-    const activeCategories = Object.entries(monitoringConfig.categories)
+    const uiCategories = Object.entries(monitoringConfig.categories)
       .filter(([, enabled]) => enabled)
       .map(([category]) => category);
 
+    const activeCategories = uiCategories.map(cat => CATEGORY_MAP[cat] || cat);
     console.log(`📊 Enabled monitoring categories: ${activeCategories.join(', ')}`);
     console.log(`⏰ Alert frequency: ${monitoringConfig.alertFrequency}`);
     console.log(`📢 Alert channels: ${monitoringConfig.alertChannels.join(', ')}`);
@@ -129,6 +147,53 @@ export async function POST(request: NextRequest) {
     }
 
     console.log(`✅ Initialized ${monitoringSystems.length} monitoring systems`);
+
+    // Trigger real agent-based data collection
+    try {
+      console.log('🧠 Triggering agent-based intelligence collection...');
+      
+      // Fetch actual workspace data to initialize collection with the correct company context
+      const workspace = await db.findWorkspaceById(companyId);
+      const workspaceName = (workspace as any)?.name || 'Workspace';
+      const workspaceIndustry = (workspace as any)?.industry || 'General';
+      const workspaceStage = (workspace as any)?.stage || 'unknown';
+      
+      // Parse metadata for technologies and other fields
+      let technologies: string[] = [];
+      if ((workspace as any)?.metadata) {
+        try {
+          const metadataObj = typeof (workspace as any).metadata === 'string' 
+            ? JSON.parse((workspace as any).metadata) 
+            : (workspace as any).metadata;
+          if (metadataObj && Array.isArray(metadataObj.technologies)) {
+            technologies = metadataObj.technologies;
+          }
+        } catch (e) {
+          console.error('Error parsing workspace metadata for technologies:', e);
+        }
+      }
+
+      const sessionId = await unifiedOrchestrator.startCollection({
+        id: companyId,
+        name: workspaceName,
+        industry: workspaceIndustry,
+        competitors: settings.competitorAlerts || [],
+        keywords: settings.keywordAlerts || [],
+        technologies: technologies,
+        stage: workspaceStage,
+        monitoringSettings: {
+          frequency: settings.alertFrequency || 'daily',
+          categories: activeCategories as any[],
+          alertThresholds: {},
+          dataSources: [],
+          autoScaling: true,
+          adaptiveCollection: true,
+        }
+      });
+      console.log(`✅ Intelligence collection started: ${sessionId}`);
+    } catch (collectionError) {
+      console.warn('⚠️ Failed to start agent collection:', collectionError);
+    }
 
     // Create completion detection algorithms
     const completionDetectionSystems = [

@@ -1,10 +1,10 @@
-import { verifySession } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import { Fish, TrendingUp, DollarSign, Users } from 'lucide-react';
 
 export default async function FundingIntelligencePage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
   let events: any[] = [];
   try {

@@ -1,4 +1,4 @@
-import { verifySession } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import { ShieldAlert, AlertTriangle, Zap, Clock } from 'lucide-react';
 
@@ -10,8 +10,8 @@ const THREATS = [
 ];
 
 export default async function ThreatCenterPage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

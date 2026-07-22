@@ -1,29 +1,23 @@
-import { verifySession } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import { TrendingUp, Globe, BarChart3, Newspaper } from 'lucide-react';
 
-const MARKET_METRICS = [
-  { label: 'Total Addressable Market', value: '$2.4T', change: '+12.3%', trend: 'up' as const },
-  { label: 'Market Growth Rate', value: '18.5%', change: '+2.1%', trend: 'up' as const },
-  { label: 'Competitive Density', value: '47', change: '-3', trend: 'neutral' as const },
-  { label: 'Market Sentiment', value: 'Bullish', change: 'Improved', trend: 'up' as const },
-];
+const MARKET_METRICS: any[] = [];
 
 let signals: any[] = [];
 try {
-  const base = process.env.NEXT_PUBLIC_APP_URL || '';
-  const res = await fetch(`${base}/api/data/market-signals?limit=20`, { next: { revalidate: 60 } });
-  if (res.ok) {
-    const json = await res.json();
-    signals = json.data || [];
-  }
+  signals = await prisma.marketSignal.findMany({
+    orderBy: { observedAt: 'desc' },
+    take: 20,
+  });
 } catch (e) {
   console.warn('Failed to load market signals:', e);
 }
 
 export default async function MarketIntelligencePage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

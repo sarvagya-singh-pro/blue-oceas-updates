@@ -3,8 +3,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { collectionOrchestrator } from '@/lib/collection/orchestrator';
-import { CompanyProfile, MonitoringSettings } from '@/types/collection';
+import { unifiedOrchestrator } from '@/lib/agents/orchestrator';
+import { CompanyContext } from '@/lib/agents/unified-agent-system';
 
 export async function POST(request: NextRequest) {
   try {
@@ -38,27 +38,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if collection is already running for this company
-    const existingStatus = collectionOrchestrator.getCollectionStatus(companyId);
-    if (existingStatus && ['initializing', 'running'].includes(existingStatus.status)) {
-      return NextResponse.json(
-        {
-          success: true,
-          message: 'Collection already running',
-          sessionId: existingStatus.sessionId,
-          status: existingStatus.status,
-          progress: existingStatus.progress
-        },
-        { status: 200 }
-      );
-    }
+    const context: CompanyContext = {
+      id: companyId,
+      name: companyProfile.name,
+      industry: companyProfile.industry,
+      competitors: companyProfile.competitors,
+      keywords: companyProfile.keywords || [],
+      technologies: companyProfile.technologies || [],
+      stage: companyProfile.stage || 'unknown',
+      monitoringSettings: {
+        frequency: monitoringSettings.alertFrequency || 'daily',
+        categories: Object.entries(monitoringSettings.categories).filter(([, enabled]) => enabled).map(([category]) => category as any),
+        alertThresholds: {},
+        dataSources: [],
+        autoScaling: true,
+        adaptiveCollection: true
+      }
+    };
 
-    // Start the collection process
-    const sessionId = await collectionOrchestrator.startCollection(
-      companyId,
-      companyProfile,
-      monitoringSettings
-    );
+    const sessionId = await unifiedOrchestrator.startCollection(context);
 
     console.log(`✅ Data collection started successfully: ${sessionId}`);
     console.log(`📊 Enabled categories: ${Object.entries(monitoringSettings.categories).filter(([, enabled]) => enabled).map(([key]) => key).join(', ')}`);
@@ -116,8 +114,17 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Get collection status
-    const status = collectionOrchestrator.getCollectionStatus(companyId);
+    const session = unifiedOrchestrator.getSession(companyId);
+    const status = session ? {
+      status: session.status,
+      sessionId: session.id,
+      progress: session.dataCollected,
+      startedAt: session.startedAt,
+      completedAt: session.completedAt,
+      agentCount: session.agents.length,
+      dataCollected: session.dataCollected,
+      error: undefined
+    } : null;
 
     if (!status) {
       return NextResponse.json(
@@ -192,20 +199,14 @@ function validateMonitoringSettings(settings: any): { valid: boolean; error?: st
   return { valid: true };
 }
 
-function calculateEstimatedTime(settings: MonitoringSettings): string {
-  const enabledCategories = Object.entries(settings.categories).filter(([, enabled]) => enabled);
-  
-  // Base time calculation
-  let estimatedMinutes = 2; // Base time
-  
-  // Add time based on enabled categories
-  estimatedMinutes += enabledCategories.length * 0.5;
-  
-  // Add time based on alert frequency (more frequent = more initial setup)
-  if (settings.alertFrequency === 'realtime') {
-    estimatedMinutes += 1;
-  }
-  
-  const maxMinutes = Math.ceil(estimatedMinutes);
-  return maxMinutes <= 3 ? `${maxMinutes} minutes` : `${maxMinutes}-${maxMinutes + 2} minutes`;
+function calculateEstimatedTime(settings: any): number {
+  const freq = settings.alertFrequency || 'daily';
+  const baseMinutes: Record<string, number> = {
+    realtime: 1,
+    hourly: 5,
+    daily: 15,
+    weekly: 30,
+  };
+  return baseMinutes[freq] || 15;
 }
+

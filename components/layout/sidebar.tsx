@@ -29,30 +29,22 @@ import {
   FishSymbol,
 } from 'lucide-react';
 
-const navItems = [
+interface NavItem {
+  label: string;
+  href: string;
+  icon: any;
+  children?: NavItem[];
+}
+
+const navItems: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  {
-    label: 'Competitors',
-    href: '/competitors',
-    icon: Users,
-    children: [
-      { label: 'Explorer', href: '/competitors/explorer' },
-      { label: 'Company Details', href: '/competitors/demo' },
-    ],
-  },
+  { label: 'Competitors', href: '/competitors', icon: Users },
   { label: 'Market Intelligence', href: '/market-intelligence', icon: TrendingUp },
   { label: 'Trend Explorer', href: '/trend-explorer', icon: Search },
   { label: 'Opportunity Discovery', href: '/opportunity-discovery', icon: Briefcase },
   { label: 'Threat Center', href: '/threat-center', icon: ShieldAlert },
   { label: 'Customer Intelligence', href: '/customer-intelligence', icon: UserCheck },
-  {
-    label: 'Funding Intelligence',
-    href: '/funding-intelligence',
-    icon: FishSymbol,
-    children: [
-      { label: 'Investor Details', href: '/funding-intelligence/investor' },
-    ],
-  },
+  { label: 'Funding Intelligence', href: '/funding-intelligence', icon: FishSymbol },
   { label: 'AI Copilot', href: '/ai-copilot', icon: Bot },
   { label: 'Strategy Simulator', href: '/strategy-simulator', icon: FlaskConical },
   { label: 'Executive Briefings', href: '/executive-briefings', icon: FileText },
@@ -158,9 +150,9 @@ export default function Sidebar() {
                   </>
                 )}
               </Link>
-              {hasChildren && isExpanded && !collapsed && (
+              {hasChildren && isExpanded && !collapsed && item.children && (
                 <div className="ml-7 mt-0.5 space-y-0.5">
-                  {item.children.map((child) => (
+                  {item.children!.map((child) => (
                     <Link
                       key={child.href}
                       href={child.href}

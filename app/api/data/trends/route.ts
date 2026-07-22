@@ -1,10 +1,7 @@
-/**
- * Trend signals API
- * Reads from Postgres `trend_signals` table synced from BigQuery.
- */
-
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { auth } from '@clerk/nextjs/server';
+import { db } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +15,54 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '20', 10);
     const source = searchParams.get('source');
 
-    const where = source ? { source } : {};
+    const { userId: clerkId } = await auth();
+    let keywords: string[] = [];
+    
+    if (clerkId) {
+      const user = await db.findUserByClerkId(clerkId);
+      if (user) {
+        const workspace = await db.getMostRecentWorkspace(user.id);
+        if (workspace) {
+          keywords.push((workspace as any).industry);
+          
+          const competitors = await prisma.competitor.findMany({
+            where: { workspaceId: (workspace as any).id },
+            select: { name: true }
+          });
+          
+          competitors.forEach(c => {
+            keywords.push(c.name);
+          });
+          
+          try {
+            const metadata = typeof (workspace as any).metadata === 'string'
+              ? JSON.parse((workspace as any).metadata)
+              : (workspace as any).metadata || {};
+            if (metadata) {
+              if (Array.isArray(metadata.keywords)) {
+                keywords.push(...metadata.keywords);
+              }
+              if (Array.isArray(metadata.technologies)) {
+                keywords.push(...metadata.technologies);
+              }
+            }
+          } catch (e) {
+            console.error('Error parsing workspace metadata for keywords:', e);
+          }
+        }
+      }
+    }
+
+    if (keywords.length === 0) {
+      return NextResponse.json({ data: [] });
+    }
+
+    const where: any = {};
+    if (source) where.source = source;
+    where.keyword = {
+      in: keywords,
+      mode: 'insensitive'
+    };
 
     const trends = await prisma.trendSignal.findMany({
       where,

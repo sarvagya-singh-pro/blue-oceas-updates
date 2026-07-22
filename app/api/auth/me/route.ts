@@ -1,17 +1,17 @@
 import { NextResponse } from 'next/server';
-import { verifySession } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import { db } from '@/lib/db';
 
 export async function GET() {
-  const session = await verifySession();
-  if (!session) {
+  const { userId } = await auth();
+  if (!userId) {
     return NextResponse.json(
       { success: false, message: 'Unauthorized' },
       { status: 401 }
     );
   }
 
-  const user = await db.findUserById(session.userId);
+  const user = await db.findUserById(userId);
   if (!user) {
     return NextResponse.json(
       { success: false, message: 'User not found' },

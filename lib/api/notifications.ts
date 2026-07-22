@@ -1,3 +1,5 @@
+"use server";
+
 import type { NotificationItem } from '@/types';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';

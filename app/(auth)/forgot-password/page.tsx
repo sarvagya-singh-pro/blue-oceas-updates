@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Fish } from 'lucide-react';
+import { FishSymbol } from 'lucide-react';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -23,7 +23,7 @@ export default function ForgotPasswordPage() {
       <div className="w-full max-w-sm">
         <Link href="/" className="flex items-center gap-2 mb-10 justify-center">
           <div className="w-8 h-8 bg-periwinkle rounded-card flex items-center justify-center">
-            <Fish className="w-4 h-4 text-white" />
+            <FishSymbol className="w-4 h-4 text-white" />
           </div>
           <span className="font-sans font-semibold text-lg text-ink-800">Blue Ocean</span>
         </Link>

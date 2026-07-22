@@ -1,4 +1,4 @@
-import { createDevtoolsStore } from './store-utils';
+import { createDevtoolsStore } from './index';
 
 export type NotificationFilter = 'all' | 'unread' | 'competitor' | 'funding' | 'trend' | 'ai';
 
@@ -15,15 +15,10 @@ interface NotificationUIState {
   resetForOrganization: (organizationId: string) => void;
 }
 
-const ORG_UNREAD_DEFAULTS: Record<string, number> = {
-  'org-1': 3,
-  'org-2': 1,
-};
-
 export const useNotificationStore = createDevtoolsStore<NotificationUIState>(
   'NotificationStore',
   (set) => ({
-    unreadCount: ORG_UNREAD_DEFAULTS['org-1'],
+    unreadCount: 0,
     isPanelOpen: false,
     filter: 'all',
     setUnreadCount: (unreadCount) => set({ unreadCount }),
@@ -38,7 +33,7 @@ export const useNotificationStore = createDevtoolsStore<NotificationUIState>(
     resetForOrganization: (organizationId) => {
       set(
         {
-          unreadCount: ORG_UNREAD_DEFAULTS[organizationId] ?? 0,
+          unreadCount: 0,
           isPanelOpen: false,
           filter: 'all',
         }

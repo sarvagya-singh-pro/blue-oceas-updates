@@ -24,7 +24,7 @@ const config: Config = {
         },
         paper: '#FFFFFF',
         // Brand accent — sole periwinkle, replaces cornflower-blue everywhere
-        periwinkle: '#6C72D6',
+        periwinkle: '#6495ED',
         // Legacy alias kept for backward compatibility during migration
         'cornflower-blue': '#6495ED',
         'ocean-teal': '#2FBFA6',

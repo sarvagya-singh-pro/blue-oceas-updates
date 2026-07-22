@@ -20,9 +20,9 @@ export abstract class BaseCollectionAgent extends CollectionAgent {
     this.events = new EventEmitter();
   }
 
-  on(event: string, listener: Function): void {
-    this.events.on(event, listener);
-  }
+   on(event: string, listener: (...args: any[]) => void): void {
+     this.events.on(event, listener);
+   }
 
   emit(event: string, data?: any): void {
     this.events.emit(event, data);
@@ -280,7 +280,7 @@ export abstract class BaseCollectionAgent extends CollectionAgent {
     const relevanceScore = this.calculateRelevanceScore(
       content,
       this.config.settings.keywords,
-      this.config.profile.competitors
+      this.config.companyProfile.competitors
     );
 
     // Only process content with relevance score > 20

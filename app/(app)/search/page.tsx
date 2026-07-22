@@ -1,71 +1,33 @@
-'use client';
+import { auth } from '@clerk/nextjs/server';
+import { redirect } from 'next/navigation';
+import { Search } from 'lucide-react';
 
-import { useState } from 'react';
-import { Search, ArrowRight } from 'lucide-react';
-
-const mockResults = {
-  companies: [
-    { name: 'Nautilus Analytics', type: 'Company', detail: 'Enterprise analytics • $127M raised' },
-    { name: 'Vertex AI Systems', type: 'Company', detail: 'ML infrastructure • Series B' },
-    { name: 'Quantum Labs', type: 'Company', detail: 'Quantum computing • Series C' },
-  ],
-  investors: [
-    { name: 'Sequoia Capital', type: 'Investor', detail: 'Venture capital • $85B AUM' },
-    { name: 'Accel', type: 'Investor', detail: 'Early-stage VC • 40+ years' },
-  ],
-  markets: [
-    { name: 'AI Infrastructure', type: 'Market', detail: '$47.2B TAM • +18% YoY' },
-    { name: 'Fintech Analytics', type: 'Market', detail: '$12.8B TAM • +12% YoY' },
-  ],
-  technologies: [
-    { name: 'Vector Databases', type: 'Technology', detail: 'Trending • +280% interest' },
-    { name: 'LLM Orchestration', type: 'Technology', detail: 'Emerging • +195% interest' },
-  ],
-};
-
-export default function SearchPage() {
-  const [query, setQuery] = useState('');
+export default async function SearchPage() {
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <div className="relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-400" />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search companies, investors, markets, technologies..."
-          className="input-field pl-12 py-4 text-base"
-          autoFocus
-        />
-        <kbd className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-mono text-ink-400 bg-ink-100 px-2 py-1 rounded">
-          ESC
-        </kbd>
+    <div className="max-w-4xl mx-auto space-y-6">
+      <div>
+        <h2 className="font-sans text-lg font-semibold text-ink-900">Search</h2>
+        <p className="text-sm text-ink-500 mt-1">Search across all intelligence data</p>
       </div>
 
-      <div className="space-y-6">
-        {Object.entries(mockResults).map(([category, items]) => (
-          <div key={category}>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-mono uppercase tracking-wider text-ink-500">{category}</h3>
-              <button className="text-xs text-periwinkle hover:underline">See all →</button>
-            </div>
-            <div className="space-y-2">
-              {items.map((item) => (
-                <div
-                  key={item.name}
-                  className="card p-4 flex items-center justify-between hover:border-periwinkle/30 transition-colors cursor-pointer"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-ink-800">{item.name}</p>
-                    <p className="text-xs text-ink-400">{item.detail}</p>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-ink-300" />
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
+      <div className="card p-6">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-400" />
+          <input
+            type="text"
+            placeholder="Search competitors, markets, trends..."
+            className="w-full pl-10 pr-4 py-3 bg-ink-50 border border-ink-200 rounded-card text-sm text-ink-800 placeholder:text-ink-400 focus:outline-none focus:border-periwinkle"
+          />
+        </div>
+        <p className="text-xs text-ink-400 mt-3">Press ⌘K to quick search from anywhere</p>
+      </div>
+
+      <div className="text-center py-12">
+        <Search className="w-12 h-12 text-ink-300 mx-auto mb-3" />
+        <p className="text-sm text-ink-500">Enter a search query to find intelligence data</p>
       </div>
     </div>
   );

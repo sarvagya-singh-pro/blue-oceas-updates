@@ -273,6 +273,7 @@ export interface MarketOpportunity {
   source: 'trends' | 'competitor' | 'funding' | 'regulatory' | 'patent';
   recommendation: string;
   createdAt: Date;
+  headline?: string; // Backward compatibility alias for title
 }
 
 export interface ThreatAlert {
@@ -286,6 +287,7 @@ export interface ThreatAlert {
   recommendedAction: string;
   createdAt: Date;
   expiresAt?: Date;
+  risk?: 'high' | 'medium' | 'low'; // Backward compatibility alias for severity
 }
 
 // WebSocket event types

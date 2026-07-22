@@ -1,4 +1,4 @@
-import { verifySession } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import { FileText, Download, Calendar } from 'lucide-react';
 
@@ -12,8 +12,8 @@ const reports = [
 ];
 
 export default async function ReportsPage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

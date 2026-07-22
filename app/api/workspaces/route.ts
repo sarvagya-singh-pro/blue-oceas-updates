@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@clerk/nextjs/server';
 import { db } from '@/lib/db';
+import { discoverCompetitors } from '@/lib/agents/competitor-discovery';
+import { setWorkspaceCookie } from '@/lib/cookies';
 
 export async function POST(request: NextRequest) {
   try {
@@ -61,30 +64,39 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!competitors || competitors.length === 0) {
-      return NextResponse.json(
-        { success: false, message: 'At least one competitor is required for intelligence gathering' },
-        { status: 400 }
-      );
+    // Auto-discover competitors when none provided
+    let resolvedCompetitors: string[] = Array.isArray(competitors)
+      ? competitors.filter((c: string) => c?.trim())
+      : [];
+
+    if (resolvedCompetitors.length === 0) {
+      console.log(`🔍 Auto-discovering competitors for ${name} (${industry})...`);
+      resolvedCompetitors = await discoverCompetitors({
+        name,
+        industry,
+        description,
+        valueProposition,
+        keyProducts,
+        technologies,
+        businessModel,
+        country,
+        website,
+      });
+      console.log(`✅ Discovered ${resolvedCompetitors.length} competitors: ${resolvedCompetitors.join(', ')}`);
     }
 
-    // For now, we'll use a demo mode since the user is authenticated via Clerk
-    // In production, you'd get the organization from the authenticated user
-    const DEMO_ORG_ID = 'org-1';
-
-    // Check if workspace already exists for this organization
-    const existingWorkspace = await db.findWorkspaceByOrganization(DEMO_ORG_ID);
-
-    if (existingWorkspace) {
-      return NextResponse.json(
-        { success: false, message: 'Workspace already exists for this organization' },
-        { status: 400 }
-      );
+    const { userId: clerkId } = await auth();
+    let internalUserId = undefined;
+    if (clerkId) {
+      const user = await db.findUserByClerkId(clerkId);
+      if (user) {
+        internalUserId = user.id;
+      }
     }
 
     // Create enhanced workspace with comprehensive company profile
+    // organizationId is left null for now; Clerk org integration comes later
     const workspace = await db.createEnhancedWorkspace({
-      organizationId: DEMO_ORG_ID,
       // Basic info
       name,
       industry,
@@ -95,6 +107,7 @@ export async function POST(request: NextRequest) {
       description,
       valueProposition,
       businessModel,
+      userId: internalUserId,
       
       // Arrays as JSON strings for database storage
       targetMarkets: JSON.stringify(targetMarkets || []),
@@ -126,8 +139,8 @@ export async function POST(request: NextRequest) {
 
     // Create competitor entries for intelligence tracking
     const competitorIds = [];
-    if (competitors && Array.isArray(competitors)) {
-      for (const competitorName of competitors) {
+    if (resolvedCompetitors.length > 0) {
+      for (const competitorName of resolvedCompetitors) {
         if (competitorName.trim()) {
           const competitor = await db.createEnhancedCompetitor({
             workspaceId: workspace.id,
@@ -146,7 +159,7 @@ export async function POST(request: NextRequest) {
     if (autoMonitoringEnabled && autoMonitoringSettings) {
       try {
         console.log(`🚀 Initializing auto-monitoring for workspace: ${workspace.id}`);
-        console.log(`📊 Monitoring ${competitors.length} competitors`);
+        console.log(`📊 Monitoring ${resolvedCompetitors.length} competitors`);
         console.log(`🎯 Active monitoring categories:`, Object.entries(autoMonitoringSettings)
           .filter(([key, value]) => typeof value === 'boolean' && value)
           .map(([key]) => key));
@@ -155,9 +168,9 @@ export async function POST(request: NextRequest) {
 
         // Create monitoring jobs placeholders for database tracking
         await db.createMonitoringJobs(workspace.id, {
-          competitors: competitors,
+          competitors: resolvedCompetitors,
           settings: autoMonitoringSettings,
-          keywords: [...(autoMonitoringSettings.keywordAlerts || []), ...competitors],
+          keywords: [...(autoMonitoringSettings.keywordAlerts || []), ...resolvedCompetitors],
           geographicFocus: autoMonitoringSettings.geographicFocus || [country],
         });
 
@@ -173,11 +186,11 @@ export async function POST(request: NextRequest) {
           description: description || '',
           valueProposition: valueProposition || '',
           businessModel: businessModel || '',
-          competitors: competitors || [],
+          competitors: resolvedCompetitors,
           targetMarkets: targetMarkets || [],
           keyProducts: keyProducts || [],
           technologies: technologies || [],
-          keywords: [...(autoMonitoringSettings.keywordAlerts || []), ...competitors],
+          keywords: [...(autoMonitoringSettings.keywordAlerts || []), ...resolvedCompetitors],
           competitiveAdvantages: competitiveAdvantages || [],
           threats: threats || [],
           opportunities: opportunities || [],
@@ -213,25 +226,28 @@ export async function POST(request: NextRequest) {
         };
 
         // Start data collection using the unified intelligence API
-        console.log('🚀 Triggering unified intelligence collection...');
+        console.log('🚀 Triggering REAL data collection with Vertex AI...');
         
-        const collectionResponse = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/intelligence`, {
+        const collectionResponse = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/intelligence/real-data`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            action: 'start-collection',
+            action: 'start-real-collection',
             companyProfile,
-            monitoringSettings: companyProfile.monitoringSettings
+            workspaceId: workspace.id
           })
         });
 
         if (collectionResponse.ok) {
           const collectionResult = await collectionResponse.json();
-          console.log('✅ Unified intelligence collection started:', collectionResult.sessionId);
+          console.log('✅ REAL Vertex AI data collection started:', collectionResult.sessionId);
+          console.log('🤖 Active AI agents:', collectionResult.activeAgents?.join(', '));
         } else {
-          console.warn('⚠️ Failed to start unified collection, but workspace created successfully');
+          console.warn('⚠️ Failed to start real data collection, but workspace created successfully');
+          const errorText = await collectionResponse.text();
+          console.error('Collection error details:', errorText);
         }
 
       } catch (monitoringError) {
@@ -239,6 +255,18 @@ export async function POST(request: NextRequest) {
         // Continue with workspace creation even if monitoring setup fails
       }
     }
+
+    // Set cookie with the new workspace
+    await setWorkspaceCookie({
+      id: workspace.id,
+      name: workspace.name,
+      industry: workspace.industry,
+      stage: workspace.stage,
+      revenue: revenue || '',
+      growth: growth || '',
+      customers: customers || '',
+      teamSize: teamSize || '',
+    });
 
     return NextResponse.json(
       {
@@ -250,6 +278,8 @@ export async function POST(request: NextRequest) {
           competitorCount: competitorIds.length,
           monitoringEnabled: autoMonitoringEnabled,
           profileCompleteness: profileCompleteness,
+          competitors: resolvedCompetitors,
+          autoDiscoveredCompetitors: !competitors?.length,
         },
       },
       { status: 201 }
@@ -265,11 +295,22 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
-    // For now, we'll use a demo mode
-    const DEMO_ORG_ID = 'org-1';
+    const { userId: clerkId } = await auth();
+    let internalUserId = undefined;
+    if (clerkId) {
+      const user = await db.findUserByClerkId(clerkId);
+      if (user) {
+        internalUserId = user.id;
+      }
+    }
 
-    // Get workspace
-    const workspace = await db.findWorkspaceByOrganization(DEMO_ORG_ID);
+    // Get the most recently created active workspace for this user
+    const workspace = await Promise.race([
+      db.getMostRecentWorkspace(internalUserId),
+      new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Database query timeout')), 5000)
+      )
+    ]) as any;
 
     if (!workspace) {
       return NextResponse.json(

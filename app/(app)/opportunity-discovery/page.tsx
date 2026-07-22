@@ -1,17 +1,12 @@
-import { verifySession } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import { Briefcase, TrendingUp, Target } from 'lucide-react';
 
-const OPPORTUNITIES = [
-  { id: '1', headline: 'Market gap in SMB segment', confidence: 92, recommendation: 'Launch targeted SMB pricing tier', category: 'market' },
-  { id: '2', headline: 'Competitor pricing weakness detected', confidence: 87, recommendation: 'Adjust enterprise pricing to undercut', category: 'pricing' },
-  { id: '3', headline: 'Emerging technology adoption trend', confidence: 78, recommendation: 'Integrate AI-powered analytics features', category: 'technology' },
-  { id: '4', headline: 'Untapped geographic market', confidence: 71, recommendation: 'Expand to APAC region with localized offering', category: 'expansion' },
-];
+const OPPORTUNITIES: any[] = [];
 
 export default async function OpportunityDiscoveryPage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

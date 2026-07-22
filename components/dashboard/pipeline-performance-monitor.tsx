@@ -41,7 +41,7 @@ export default function PipelinePerformanceMonitor() {
 
   return (
     <div className="space-y-3">
-      {health.sources.map((source) => {
+      {health.sources.map((source: any) => {
         const config = STATUS_CONFIG[source.status] ?? STATUS_CONFIG.never_run;
         const Icon = config.icon;
 

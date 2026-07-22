@@ -1,10 +1,10 @@
-import { verifySession } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import CompanyWorkspaceContent from '@/components/company-workspace/company-workspace-content';
 
 export default async function CompanyWorkspacePage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
   return <CompanyWorkspaceContent />;
 }

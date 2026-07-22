@@ -1,4 +1,4 @@
-import { createDevtoolsStore } from './store-utils';
+import { createDevtoolsStore } from './index';
 
 export interface ChatMessage {
   id: string;

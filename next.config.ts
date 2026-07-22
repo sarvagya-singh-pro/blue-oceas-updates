@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
+import * as path from 'path';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  
   // Image optimization
   images: {
     remotePatterns: [
@@ -28,16 +30,27 @@ const nextConfig: NextConfig = {
     webpackBuildWorker: true,
   },
   
-  // Bundle analyzer (uncomment to analyze bundle size)
-  // webpack: (config, { isServer }) => {
-  //   if (!isServer) {
-  //     config.resolve.alias = {
-  //       ...config.resolve.alias,
-  //       'react-dom$': 'react-dom/profiling',
-  //     };
-  //   }
-  //   return config;
-  // },
+  // Intercept and bypass Clerk Auth via Webpack resolve alias
+  webpack: (config, { isServer }) => {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      '@clerk/nextjs/server': path.resolve(__dirname, './lib/mock-clerk-server.ts'),
+      '@clerk/nextjs': path.resolve(__dirname, './lib/mock-clerk.tsx'),
+    };
+    return config;
+  },
+
+  // Transparently route all local Next API routes to the robust v2 Express backend on port 3001
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: '/api/:path*',
+          destination: 'http://localhost:3001/api/:path*',
+        },
+      ],
+    };
+  },
   
   // Headers for caching static assets
   async headers() {

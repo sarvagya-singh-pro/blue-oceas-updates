@@ -1,3 +1,5 @@
+"use server";
+
 import type { Competitor } from '@/types';
 import { prisma } from '@/lib/prisma';
 import { competitorAddSchema } from '@/lib/validations/api';

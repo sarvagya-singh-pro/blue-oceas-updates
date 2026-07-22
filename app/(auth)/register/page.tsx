@@ -5,12 +5,12 @@ import { useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { 
-  Target, Fish, ChevronRight, Building2, Users, TrendingUp, DollarSign, Globe, Zap,
+  Target, FishSymbol, ChevronRight, Building2, Users, TrendingUp, DollarSign, Globe, Zap,
   Plus, X, Lightbulb, Shield, Eye, Bell, Settings, CheckCircle, AlertTriangle,
   Brain, Network, Radar, Database, Search, Bot, Activity, Briefcase, Award
 } from 'lucide-react';
 
-type Step = 'company' | 'market' | 'intelligence' | 'team' | 'monitoring' | 'review';
+type Step = 'company' | 'market' | 'team' | 'monitoring' | 'review';
 
 interface CompanyInfo {
   // Basic Company Info
@@ -184,6 +184,8 @@ export default function RegisterPage() {
   const [completionProgress, setCompletionProgress] = useState(0);
   const [currentInput, setCurrentInput] = useState('');
   const [inputField, setInputField] = useState('');
+  const [isDiscoveringCompetitors, setIsDiscoveringCompetitors] = useState(false);
+  const [competitorsDiscovered, setCompetitorsDiscovered] = useState(false);
   
   const [companyInfo, setCompanyInfo] = useState<CompanyInfo>({
     // Basic Company Info
@@ -252,32 +254,11 @@ export default function RegisterPage() {
     // If Clerk is not loaded yet, wait
     if (!isLoaded) return;
     
-    // If user is not authenticated, redirect to signup with a message
-    if (!user) {
-      router.push('/signup?message=profile-setup-required');
-      return;
-    }
-    
-    // If user is authenticated, check if they already have a workspace
-    // This prevents users from re-registering if they already completed setup
-    checkExistingWorkspace();
+    // NOTE: Do NOT redirect unauthenticated users here.
+    // The Clerk <SignUp /> component handles authentication.
+    // Once signed up, Clerk redirects here and `user` will be set.
+    // If user is not authenticated yet, just show the page and let Clerk handle it.
   }, [isLoaded, user, router]);
-
-  const checkExistingWorkspace = async () => {
-    try {
-      const response = await fetch('/api/workspaces');
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success && data.workspace) {
-          // User already has a workspace, redirect to dashboard
-          router.push('/dashboard');
-        }
-      }
-    } catch (error) {
-      console.error('Error checking existing workspace:', error);
-      // If there's an error, allow them to continue with registration
-    }
-  };
 
   // Calculate completion progress
   useEffect(() => {
@@ -289,7 +270,7 @@ export default function RegisterPage() {
       ];
       
       const arrayFields = [
-        companyInfo.competitors, companyInfo.targetMarkets, companyInfo.keyProducts,
+        companyInfo.targetMarkets, companyInfo.keyProducts,
         companyInfo.technologies,
       ];
       
@@ -336,11 +317,7 @@ export default function RegisterPage() {
       }
     }
 
-    if (step === 'intelligence') {
-      if (companyInfo.competitors.length === 0) {
-        newErrors.competitors = 'Please add at least one competitor for intelligence gathering';
-      }
-    }
+    // Removed intelligence step validation
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -355,9 +332,53 @@ export default function RegisterPage() {
     }
   };
 
+  const discoverCompetitorsForProfile = async () => {
+    if (!companyInfo.name || !companyInfo.industry || isDiscoveringCompetitors) return;
+
+    setIsDiscoveringCompetitors(true);
+    try {
+      const response = await fetch('/api/competitors/discover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: companyInfo.name,
+          industry: companyInfo.industry,
+          description: companyInfo.description,
+          valueProposition: companyInfo.valueProposition,
+          keyProducts: companyInfo.keyProducts,
+          technologies: companyInfo.technologies,
+          businessModel: companyInfo.businessModel,
+          country: companyInfo.country,
+          website: companyInfo.website,
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.competitors?.length > 0) {
+          setCompanyInfo(prev => ({
+            ...prev,
+            competitors: data.competitors,
+          }));
+          setCompetitorsDiscovered(true);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to discover competitors:', error);
+    } finally {
+      setIsDiscoveringCompetitors(false);
+    }
+  };
+
+  useEffect(() => {
+    if (step === 'market' && companyInfo.competitors.length === 0 && !competitorsDiscovered) {
+      discoverCompetitorsForProfile();
+    }
+  }, [step, companyInfo.name, companyInfo.industry]);
+
   const handleNext = () => {
     if (validateStep()) {
-      const steps: Step[] = ['company', 'market', 'intelligence', 'team', 'monitoring', 'review'];
+      const steps: Step[] = ['company', 'market', 'team', 'monitoring', 'review'];
       const currentIndex = steps.indexOf(step);
       if (currentIndex < steps.length - 1) {
         setStep(steps[currentIndex + 1]);
@@ -366,7 +387,7 @@ export default function RegisterPage() {
   };
 
   const handleBack = () => {
-    const steps: Step[] = ['company', 'market', 'intelligence', 'team', 'monitoring', 'review'];
+    const steps: Step[] = ['company', 'market', 'team', 'monitoring', 'review'];
     const currentIndex = steps.indexOf(step);
     if (currentIndex > 0) {
       setStep(steps[currentIndex - 1]);
@@ -401,12 +422,14 @@ export default function RegisterPage() {
         throw new Error('Failed to create workspace');
       }
 
+      const workspaceData = await response.json();
+
       // Initialize auto-monitoring systems
       await fetch('/api/monitoring/initialize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          companyId: (await response.json()).companyId,
+          companyId: workspaceData.companyId,
           settings: companyInfo.autoMonitoringSettings,
         }),
       });
@@ -528,7 +551,7 @@ export default function RegisterPage() {
       <div className="min-h-screen flex items-center justify-center bg-paper">
         <div className="text-center">
           <div className="w-8 h-8 bg-periwinkle rounded-card flex items-center justify-center mx-auto mb-3 animate-pulse">
-            <Fish className="w-4 h-4 text-white" />
+            <FishSymbol className="w-4 h-4 text-white" />
           </div>
           <div className="text-ink-500">Loading...</div>
         </div>
@@ -541,7 +564,7 @@ export default function RegisterPage() {
       <div className="min-h-screen flex items-center justify-center bg-paper">
         <div className="text-center max-w-md">
           <div className="w-12 h-12 bg-periwinkle rounded-card flex items-center justify-center mx-auto mb-4">
-            <Fish className="w-6 h-6 text-white" />
+            <FishSymbol className="w-6 h-6 text-white" />
           </div>
           <h2 className="text-xl font-semibold text-ink-900 mb-2">Sign Up Required</h2>
           <p className="text-ink-600 mb-6">
@@ -563,7 +586,6 @@ export default function RegisterPage() {
   const stepTitles = {
     company: 'Company Information',
     market: 'Market & Business Model',
-    intelligence: 'Competitive Intelligence',
     team: 'Team & Operations',
     monitoring: 'Auto-Monitoring Setup',
     review: 'Review & Complete',
@@ -572,7 +594,6 @@ export default function RegisterPage() {
   const stepDescriptions = {
     company: 'Basic details about your organization',
     market: 'Your business model and market context',
-    intelligence: 'Competitors and strategic positioning',
     team: 'Key personnel and partnerships',
     monitoring: 'Configure automatic completion detection',
     review: 'Review your profile and complete setup',
@@ -586,7 +607,7 @@ export default function RegisterPage() {
           <div className="mb-10">
             <Link href="/" className="flex items-center gap-2 mb-8">
               <div className="w-8 h-8 bg-periwinkle rounded-card flex items-center justify-center">
-                <Fish className="w-4 h-4 text-white" />
+                <FishSymbol className="w-4 h-4 text-white" />
               </div>
               <span className="font-sans font-semibold text-lg text-ink-800">Blue Ocean</span>
             </Link>
@@ -620,16 +641,16 @@ export default function RegisterPage() {
 
           {/* Step Progress indicator */}
           <div className="flex items-center gap-2 mb-8">
-            {(['company', 'market', 'intelligence', 'team', 'monitoring', 'review'] as Step[]).map((s, idx) => (
+            {(['company', 'market', 'team', 'monitoring', 'review'] as Step[]).map((s, idx) => (
               <div key={s} className="flex items-center gap-2 flex-1">
                 <div
                   className={`h-1 flex-1 rounded-full transition-colors ${
-                    step === s || (idx < ['company', 'market', 'intelligence', 'team', 'monitoring', 'review'].indexOf(step))
+                    step === s || (idx < ['company', 'market', 'team', 'monitoring', 'review'].indexOf(step))
                       ? 'bg-periwinkle'
                       : 'bg-ink-200'
                   }`}
                 />
-                {idx < 5 && <div className="w-1" />}
+                {idx < 4 && <div className="w-1" />}
               </div>
             ))}
           </div>
@@ -775,6 +796,88 @@ export default function RegisterPage() {
 
             {step === 'market' && (
               <>
+                <div className="p-4 bg-periwinkle/5 border border-periwinkle/20 rounded-card">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Radar className="w-5 h-5 text-periwinkle" />
+                    <h3 className="font-sans font-semibold text-ink-900">
+                      Competitor Discovery
+                    </h3>
+                  </div>
+                  <p className="text-sm text-ink-600 mb-3">
+                    Our AI agents automatically identify your competitors from your company profile — no manual research needed.
+                  </p>
+                  {isDiscoveringCompetitors ? (
+                    <div className="flex items-center gap-2 text-sm text-periwinkle">
+                      <Activity className="w-4 h-4 animate-pulse" />
+                      Discovering competitors for {companyInfo.name}...
+                    </div>
+                  ) : companyInfo.competitors.length > 0 ? (
+                    <div>
+                      <p className="text-xs text-ink-500 mb-2">
+                        {competitorsDiscovered ? 'Auto-discovered competitors (edit as needed):' : 'Your competitors:'}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {companyInfo.competitors.map((competitor, idx) => (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center gap-1 px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full"
+                          >
+                            {competitor}
+                            <button
+                              type="button"
+                              onClick={() => removeArrayItem('competitors', idx)}
+                              className="hover:bg-red-200 rounded-full p-0.5"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={discoverCompetitorsForProfile}
+                      className="text-sm text-periwinkle font-medium hover:underline"
+                    >
+                      Discover competitors now
+                    </button>
+                  )}
+                  <div className="relative mt-3">
+                    <input
+                      type="text"
+                      value={inputField === 'competitors' ? currentInput : ''}
+                      onChange={(e) => {
+                        setCurrentInput(e.target.value);
+                        setInputField('competitors');
+                        handleAutoComplete(e.target.value, 'competitors');
+                      }}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addArrayItem('competitors', currentInput);
+                          setCurrentInput('');
+                        }
+                      }}
+                      className="w-full h-10 rounded-card border border-ink-200 bg-white px-3 py-2 text-sm font-sans text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-periwinkle focus:ring-offset-2 pr-10"
+                      placeholder="Add a competitor manually (optional)"
+                    />
+                    {showAutocomplete && competitorSuggestions.length > 0 && inputField === 'competitors' && (
+                      <div className="absolute z-10 w-full mt-1 bg-white border border-ink-200 rounded-card shadow-lg">
+                        {competitorSuggestions.map((suggestion, idx) => (
+                          <button
+                            key={idx}
+                            onMouseDown={() => selectSuggestion(suggestion)}
+                            className="w-full text-left px-3 py-2 text-sm hover:bg-ink-50 first:rounded-t-card last:rounded-b-card"
+                          >
+                            {suggestion}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-sm font-medium text-ink-700 mb-1.5">
                     <Lightbulb className="w-4 h-4 inline mr-1.5" />
@@ -976,118 +1079,7 @@ export default function RegisterPage() {
               </>
             )}
 
-            {step === 'intelligence' && (
-              <>
-                <div>
-                  <label className="block text-sm font-medium text-ink-700 mb-1.5">
-                    <Radar className="w-4 h-4 inline mr-1.5" />
-                    Key Competitors *
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={currentInput}
-                      onChange={(e) => {
-                        setCurrentInput(e.target.value);
-                        handleAutoComplete(e.target.value, 'competitors');
-                      }}
-                      onKeyPress={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          addArrayItem('competitors', currentInput);
-                          setCurrentInput('');
-                        }
-                      }}
-                      className="w-full h-10 rounded-card border border-ink-200 bg-white px-3 py-2 text-sm font-sans text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-periwinkle focus:ring-offset-2 pr-10"
-                      placeholder="Start typing competitor names..."
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        addArrayItem('competitors', currentInput);
-                        setCurrentInput('');
-                      }}
-                      className="absolute right-2 top-2 text-ink-500 hover:text-periwinkle"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
-                    {showAutocomplete && competitorSuggestions.length > 0 && inputField === 'competitors' && (
-                      <div className="absolute z-10 w-full mt-1 bg-white border border-ink-200 rounded-card shadow-lg">
-                        {competitorSuggestions.map((suggestion, idx) => (
-                          <button
-                            key={idx}
-                            onMouseDown={() => selectSuggestion(suggestion)}
-                            className="w-full text-left px-3 py-2 text-sm hover:bg-ink-50 first:rounded-t-card last:rounded-b-card"
-                          >
-                            {suggestion}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {companyInfo.competitors.map((competitor, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1 px-2 py-1 bg-red-100 text-red-700 text-xs rounded-full"
-                      >
-                        {competitor}
-                        <button
-                          type="button"
-                          onClick={() => removeArrayItem('competitors', idx)}
-                          className="hover:bg-red-200 rounded-full p-0.5"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <p className="text-xs text-ink-500 mt-1">
-                    Our agents will continuously monitor these companies for strategic intelligence
-                  </p>
-                  {errors.competitors && (
-                    <p className="text-red-600 text-xs mt-1">{errors.competitors}</p>
-                  )}
-                </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-ink-700 mb-1.5">
-                    Target Markets
-                  </label>
-                  <input
-                    type="text"
-                    value={currentInput}
-                    onChange={(e) => setCurrentInput(e.target.value)}
-                    onKeyPress={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addArrayItem('targetMarkets', currentInput);
-                        setCurrentInput('');
-                      }
-                    }}
-                    className="w-full h-10 rounded-card border border-ink-200 bg-white px-3 py-2 text-sm font-sans text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-periwinkle focus:ring-offset-2"
-                    placeholder="e.g., Enterprise SaaS, SMB Healthcare (press Enter to add)"
-                  />
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {companyInfo.targetMarkets.map((market, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1 px-2 py-1 bg-green-100 text-green-700 text-xs rounded-full"
-                      >
-                        {market}
-                        <button
-                          type="button"
-                          onClick={() => removeArrayItem('targetMarkets', idx)}
-                          className="hover:bg-green-200 rounded-full p-0.5"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
 
             {step === 'team' && (
               <>

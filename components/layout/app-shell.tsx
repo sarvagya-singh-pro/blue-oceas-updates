@@ -5,9 +5,13 @@ import AppHeader from '@/components/layout/app-header';
 import { ToastProvider } from '@/components/ui/toast';
 import { usePreferencesStore } from '@/stores/use-preferences-store';
 import { cn } from '@/lib/utils';
+import { useActiveWorkspace } from '@/hooks/queries/use-active-workspace';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const sidebarCollapsed = usePreferencesStore((s) => s.sidebarCollapsed);
+  
+  // Fetch active workspace globally so it restores on page refresh
+  useActiveWorkspace();
 
   return (
     <ToastProvider>

@@ -23,6 +23,7 @@ model User {
   // Relationships
   organizations    OrganizationMember[]
   notifications    Notification[]
+  workspaces       Workspace[]
   
   @@map("users")
   @@index([email])
@@ -70,7 +71,9 @@ model OrganizationMember {
 // Workspace (one-to-one or one-to-many with Organization)
 model Workspace {
   id               String        @id @default(cuid())
-  organizationId   String
+  companyId        String?       @unique // Special company identifier
+  organizationId   String?
+  userId           String?
   name             String
   industry         String
   website          String?
@@ -80,18 +83,24 @@ model Workspace {
   revenue          String?       // e.g., "$1.2M", "$12.4M"
   growth           String?       // e.g., "+34%", "+89%"
   customers        String?       // e.g., "42", "1,247"
+  description      String?
+  metadata         Json?         // Extended company profile data stored as JSON
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
   
   // Relationships
-  organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization     Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user             User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
   competitors      Competitor[]
   watchlists       Watchlist[]
   
   @@map("workspaces")
+  @@index([companyId])
   @@index([organizationId])
+  @@index([userId])
   @@index([industry])
   @@index([stage])
+  @@index([name])
 }
 
 // Competitor model matching Competitor Details page
@@ -104,6 +113,7 @@ model Competitor {
   threatScore      Int           @default(0)
   growth           Int           @default(0) // percentage
   logo             String?
+  metadata         Json?
   
   // Competitor Details fields
   overview         String?
@@ -121,6 +131,7 @@ model Competitor {
   
   // Relationships
   workspace        Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  companyId        String?       // Denormalized for quick company lookup
   watchlists       WatchlistItem[]
   
   @@map("competitors")
@@ -128,12 +139,14 @@ model Competitor {
   @@index([threatScore])
   @@index([name])
   @@index([domain])
+  @@index([workspaceId, name])
 }
 
 // Watchlist model
 model Watchlist {
   id               String        @id @default(cuid())
   workspaceId      String
+  companyId        String?       // Denormalized for quick company lookup
   name             String
   description      String?
   createdAt        DateTime      @default(now())
@@ -145,6 +158,7 @@ model Watchlist {
   
   @@map("watchlists")
   @@index([workspaceId])
+  @@index([companyId])
   @@index([name])
 }
 

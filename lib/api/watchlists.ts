@@ -1,3 +1,5 @@
+"use server";
+
 import { prisma } from '@/lib/prisma';
 import { watchlistAddSchema, watchlistRemoveSchema } from '@/lib/validations/api';
 import { z } from 'zod';

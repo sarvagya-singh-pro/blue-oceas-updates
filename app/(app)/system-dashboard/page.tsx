@@ -1,4 +1,4 @@
-import { verifySession } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 
 import PipelinePerformanceMonitor from '@/components/dashboard/pipeline-performance-monitor';
@@ -6,8 +6,8 @@ import PerformanceCards from '@/components/dashboard/performance-cards';
 import CostBenefitAnalysis from '@/components/dashboard/cost-benefit-analysis';
 
 export default async function SystemDashboardPage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

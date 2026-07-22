@@ -1,4 +1,4 @@
-import { verifySession } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 
 const invoices = [
@@ -9,8 +9,8 @@ const invoices = [
 ];
 
 export default async function BillingSettingsPage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">

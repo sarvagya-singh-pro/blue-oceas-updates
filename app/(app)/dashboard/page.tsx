@@ -1,10 +1,10 @@
-import { verifySession } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
-import DashboardContent from '@/components/dashboard/dashboard-content';
+import WorkingRealDashboard from '@/components/dashboard/working-real-dashboard';
 
 export default async function DashboardPage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
-  return <DashboardContent />;
+  return <WorkingRealDashboard />;
 }

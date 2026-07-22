@@ -1,10 +1,11 @@
 'use client';
 
 import { useDashboardWidgets } from '@/hooks/queries/use-dashboard-widgets';
+import { useActiveWorkspace } from '@/hooks/queries/use-active-workspace';
 import { useDashboardFilterStore } from '@/stores/use-dashboard-filter-store';
 import { cn } from '@/lib/utils';
 import { Tabs, TabPanel, SkeletonStatCard, SkeletonCard, EmptyState, Badge } from '@/components/ui';
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import CollectionStatus from './collection-status';
 
@@ -22,10 +23,12 @@ const RISK_VARIANT: Record<string, 'danger' | 'warning' | 'success'> = {
 };
 
 export default function DashboardContent() {
-  const { data, isLoading, isError } = useDashboardWidgets();
+  const { data, isLoading, isError, error, refetch } = useDashboardWidgets();
+  const { workspace } = useActiveWorkspace();
   const dateRange = useDashboardFilterStore((s) => s.dateRange);
   const setDateRange = useDashboardFilterStore((s) => s.setDateRange);
   const [activeTab, setActiveTab] = useState<'threats' | 'opportunities'>('threats');
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   if (isLoading) {
     return (
@@ -49,25 +52,73 @@ export default function DashboardContent() {
     return (
       <EmptyState
         headline="Dashboard unavailable"
-        body="We couldn't load your dashboard data. Check your connection and try again."
+        body={error?.message || "We couldn't load your dashboard data. Check your connection and try again."}
         icon={<BarChart3 className="w-6 h-6" />}
       />
     );
   }
 
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      // Trigger unified intelligence collection with actual workspace data
+      const response = await fetch('/api/intelligence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'start-collection',
+          companyProfile: {
+            id: workspace?.id || 'default',
+            name: workspace?.name || 'Unknown Company',
+            industry: workspace?.industry || 'Unknown',
+            competitors: [],
+            keywords: [],
+            technologies: [],
+          },
+          monitoringSettings: {
+            categories: ['competitor', 'market', 'funding', 'news'],
+            frequency: 'daily',
+            alertThresholds: {},
+            autoScaling: true,
+            adaptiveCollection: true,
+          }
+        })
+      });
+
+      if (response.ok) {
+        // Wait a bit for agents to collect data, then refresh dashboard
+        setTimeout(() => {
+          refetch();
+        }, 5000);
+      }
+    } catch (error) {
+      console.error('Refresh failed:', error);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {/* Intelligence Collection Status */}
-      <CollectionStatus 
-        companyId="org-1" // For demo, in production this would come from user context
-        onStatusChange={(status) => {
-          // Optional: Handle status changes, trigger data refresh, etc.
-          if (status?.status === 'completed') {
-            // Could trigger a data refresh here
-            console.log('Collection completed, fresh data available');
-          }
-        }}
-      />
+      <div className="flex items-center justify-between">
+        {/* Intelligence Collection Status */}
+        <CollectionStatus 
+          companyId={workspace?.id || 'default'}
+          onStatusChange={(status) => {
+            if (status?.status === 'completed') {
+              refetch();
+            }
+          }}
+        />
+        <button
+          onClick={handleRefresh}
+          disabled={isRefreshing}
+          className="btn-secondary flex items-center gap-2"
+        >
+          <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          {isRefreshing ? 'Collecting...' : 'Refresh Data'}
+        </button>
+      </div>
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
@@ -81,7 +132,7 @@ export default function DashboardContent() {
 
       {/* KPI grid with stagger */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 stagger-children">
-        {data.widgets.map((widget) => (
+        {data.widgets.map((widget: any) => (
           <div key={widget.id} className="card p-4">
             <p className="text-xs text-ink-500 mb-1">{widget.label}</p>
             <p className="font-mono text-2xl font-semibold text-ink-900 tabular-nums">{widget.value}</p>
@@ -128,14 +179,14 @@ export default function DashboardContent() {
             </div>
           ) : (
             <div className="space-y-3 stagger-children">
-              {data.threats.map((threat) => (
+              {data.threats.map((threat: any) => (
                 <div key={threat.id} className="flex items-start justify-between text-sm gap-4">
                   <div>
                     <p className="text-ink-700 font-medium">{threat.competitor}</p>
                     <p className="text-xs text-ink-500">{threat.description}</p>
                   </div>
-                  <Badge variant={RISK_VARIANT[threat.risk] ?? 'neutral'}>
-                    {threat.risk}
+                  <Badge variant={RISK_VARIANT[threat.risk || 'medium'] ?? 'neutral'}>
+                    {threat.risk || 'medium'}
                   </Badge>
                 </div>
               ))}
@@ -153,7 +204,7 @@ export default function DashboardContent() {
             </div>
           ) : (
             <div className="space-y-3 stagger-children">
-              {data.opportunities.map((opp) => (
+              {data.opportunities.map((opp: any) => (
                 <div
                   key={opp.id}
                   className="flex items-center justify-between p-3 bg-ink-50 rounded-card"

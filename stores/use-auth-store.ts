@@ -1,4 +1,4 @@
-import { createDevtoolsStore, MOCK_ORGANIZATION, MOCK_USER, type AuthUser, type Organization } from './store-utils';
+import { createDevtoolsStore, type AuthUser, type Organization } from './index';
 
 export type SessionStatus = 'loading' | 'authenticated' | 'unauthenticated';
 
@@ -14,9 +14,9 @@ interface AuthState {
 }
 
 const initialState = {
-  user: MOCK_USER,
-  organization: MOCK_ORGANIZATION,
-  sessionStatus: 'authenticated' as SessionStatus,
+  user: null,
+  organization: null,
+  sessionStatus: 'unauthenticated' as SessionStatus,
 };
 
 export const useAuthStore = createDevtoolsStore<AuthState>('AuthStore', (set, get) => ({
@@ -36,11 +36,7 @@ export const useAuthStore = createDevtoolsStore<AuthState>('AuthStore', (set, ge
       useNotificationStore.getState().resetForOrganization(organizationId);
     });
 
-    const nextOrg =
-      organizationId === MOCK_ORGANIZATION.id
-        ? MOCK_ORGANIZATION
-        : { id: organizationId, name: 'Blue Ocean Demo', slug: 'demo', plan: 'starter' as const };
-
+    const nextOrg: Organization = { id: organizationId, name: 'Workspace', slug: organizationId, plan: 'growth' as const };
     set({ organization: nextOrg });
   },
   reset: () => set(initialState),

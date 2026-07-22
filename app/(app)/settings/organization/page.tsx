@@ -1,4 +1,4 @@
-import { verifySession } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import { Trash2 } from 'lucide-react';
 
@@ -9,8 +9,8 @@ const members = [
 ];
 
 export default async function OrganizationSettingsPage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">

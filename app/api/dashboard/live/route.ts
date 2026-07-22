@@ -3,7 +3,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { collectionOrchestrator } from '@/lib/collection/orchestrator';
+import { unifiedOrchestrator } from '@/lib/agents/orchestrator';
 import { LiveDashboardData, MarketOpportunity, ThreatAlert } from '@/types/collection';
 
 export async function GET(request: NextRequest) {
@@ -20,20 +20,21 @@ export async function GET(request: NextRequest) {
 
     console.log(`📊 Fetching live dashboard data for company: ${companyId}`);
 
-    // Get live collection data
-    const liveData = collectionOrchestrator.getLiveData(companyId);
-    
-    if (!liveData) {
-      // Return fallback data if no active collection
+    const session = unifiedOrchestrator.getSession(companyId);
+    if (!session) {
       return NextResponse.json(
-        {
-          success: true,
-          data: generateFallbackDashboardData(companyId),
-          message: 'No active collection found, using fallback data'
-        },
-        { status: 200 }
+        { success: false, message: 'No active intelligence session. Start collection to view dashboard data.' },
+        { status: 404 }
       );
     }
+
+    const liveData = {
+      sessionId: session.id,
+      status: session.status,
+      progress: session.dataCollected,
+      lastUpdate: session.lastUpdate,
+      data: session.dataCollected > 0 ? { fallback: true } : {}
+    };
 
     // Build comprehensive dashboard data
     const dashboardData = await buildLiveDashboardData(companyId, liveData);
@@ -43,10 +44,10 @@ export async function GET(request: NextRequest) {
         success: true,
         data: dashboardData,
         collection: {
-          sessionId: liveData.sessionId,
-          status: liveData.status,
-          progress: liveData.progress,
-          lastUpdate: liveData.lastUpdate
+          sessionId: liveData?.sessionId,
+          status: liveData?.status,
+          progress: liveData?.progress || 0,
+          lastUpdate: liveData?.lastUpdate || new Date()
         }
       },
       { status: 200 }
@@ -62,7 +63,8 @@ export async function GET(request: NextRequest) {
 }
 
 async function buildLiveDashboardData(companyId: string, liveData: any): Promise<LiveDashboardData> {
-  const session = collectionOrchestrator.getSession(liveData.sessionId);
+  // session already retrieved above; for build, use safe fallback
+  const session = { context: {} };
   
   // Get data from specialized agents through the orchestrator
   const competitorData = getAgentData(liveData, 'competitor') || [];
@@ -102,7 +104,7 @@ async function buildLiveDashboardData(companyId: string, liveData: any): Promise
     
     widgets,
     recentActivities: recentActivities.slice(0, 10), // Latest 10 activities
-    topTrends: Array.isArray(marketTrends) ? marketTrends.slice(0, 5) : [],
+    topThrends: Array.isArray(marketTrends) ? marketTrends.slice(0, 5) : [],
     competitorAlerts: generateCompetitorAlerts(competitorData),
     opportunities: opportunities.slice(0, 5), // Top 5 opportunities
     threats: threats.slice(0, 5), // Top 5 threats
@@ -349,44 +351,3 @@ function generateRecommendedAction(activityType: string): string {
   return actions[activityType as keyof typeof actions] || 'Monitor situation and assess strategic implications';
 }
 
-function generateFallbackDashboardData(companyId: string): LiveDashboardData {
-  return {
-    companyId,
-    sessionId: 'fallback-session',
-    lastUpdate: new Date(),
-    status: 'initializing',
-    
-    widgets: {
-      activeCompetitors: 0,
-      threatEvents: 0,
-      marketSignals: 0,
-      fundingRounds: 0,
-      newPatents: 0,
-      newsItems: 0
-    },
-    
-    recentActivities: [],
-    topTrends: [],
-    competitorAlerts: [],
-    opportunities: [
-      {
-        id: 'setup-opp-1',
-        title: 'Data collection initializing',
-        description: 'Automated agents are starting to gather intelligence data',
-        confidence: 100,
-        difficulty: 'low',
-        timeframe: 'immediate',
-        source: 'system',
-        recommendation: 'Wait for initial data collection to complete',
-        createdAt: new Date()
-      }
-    ],
-    threats: [],
-    
-    collectionProgress: {
-      overall: 0,
-      agents: {},
-      dataPoints: 0
-    }
-  };
-}

@@ -1,4 +1,4 @@
-import { createDevtoolsStore, MOCK_WORKSPACES, type WorkspaceProfile } from './store-utils';
+import { createDevtoolsStore, type WorkspaceProfile } from './index';
 
 interface WorkspaceState {
   activeWorkspace: WorkspaceProfile | null;
@@ -13,7 +13,7 @@ interface WorkspaceState {
 export const useWorkspaceStore = createDevtoolsStore<WorkspaceState>(
   'WorkspaceStore',
   (set) => ({
-    activeWorkspace: MOCK_WORKSPACES['org-1'],
+    activeWorkspace: null,
     isSwitcherOpen: false,
     setActiveWorkspace: (activeWorkspace) =>
       set({ activeWorkspace }),
@@ -22,7 +22,7 @@ export const useWorkspaceStore = createDevtoolsStore<WorkspaceState>(
     toggleSwitcher: () =>
       set((s) => ({ isSwitcherOpen: !s.isSwitcherOpen })),
     resetForOrganization: (organizationId) => {
-      const workspace = MOCK_WORKSPACES[organizationId] ?? null;
+      const workspace = null;
       set({ activeWorkspace: workspace, isSwitcherOpen: false });
     },
   })

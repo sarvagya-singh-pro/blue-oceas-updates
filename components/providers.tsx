@@ -3,7 +3,7 @@
 import { useState, lazy, Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createQueryClient } from '@/lib/query/query-client';
-import { isDev } from '@/stores/store-utils';
+import { isDev } from '@/stores/index';
 import { ClerkAuthSync } from '@/components/auth/clerk-auth-sync';
 
 // Lazy load devtools to reduce initial bundle size

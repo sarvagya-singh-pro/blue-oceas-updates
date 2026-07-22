@@ -1,6 +1,6 @@
 import { SignIn } from '@clerk/nextjs';
 import Link from 'next/link';
-import { Search, Fish } from 'lucide-react';
+import { Search, FishSymbol } from 'lucide-react';
 
 export default function LoginPage() {
   return (
@@ -11,7 +11,7 @@ export default function LoginPage() {
           <div className="mb-10">
             <Link href="/" className="flex items-center gap-2 mb-8">
               <div className="w-8 h-8 bg-periwinkle rounded-card flex items-center justify-center">
-                <Fish className="w-4 h-4 text-white" />
+                <FishSymbol className="w-4 h-4 text-white" />
               </div>
               <span className="font-sans font-semibold text-lg text-ink-800">Blue Ocean</span>
             </Link>

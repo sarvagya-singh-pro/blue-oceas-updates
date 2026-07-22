@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
-import { isDev } from './store-utils';
+import { isDev } from './index';
 import type { StateCreator } from 'zustand';
 
 export type DashboardDateRange = '7d' | '30d' | '90d' | 'ytd' | 'custom';

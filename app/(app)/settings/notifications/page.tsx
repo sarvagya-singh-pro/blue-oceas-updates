@@ -1,4 +1,4 @@
-import { verifySession } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 
 const notificationTypes = [
@@ -11,8 +11,8 @@ const notificationTypes = [
 ];
 
 export default async function NotificationSettingsPage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
   return (
     <div className="max-w-2xl mx-auto card p-8">

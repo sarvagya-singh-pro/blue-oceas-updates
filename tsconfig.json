@@ -24,9 +24,15 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "@clerk/nextjs": [
+        "./lib/mock-clerk.tsx"
+      ],
+      "@clerk/nextjs/server": [
+        "./lib/mock-clerk-server.ts"
       ]
     },
-    "target": "ES2017",
+    "target": "ES2020",
     "types": ["next", "react", "react-dom"]
   },
   "include": [
@@ -36,6 +42,8 @@
     ".next/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "v2",
+    "data-pipeline"
   ]
 }

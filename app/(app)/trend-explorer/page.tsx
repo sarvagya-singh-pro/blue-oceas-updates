@@ -1,19 +1,18 @@
-import { verifySession } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import { Search, TrendingUp, Calendar } from 'lucide-react';
 
 export default async function TrendExplorerPage() {
-  const session = await verifySession();
-  if (!session) redirect('/login');
+  const { userId } = await auth();
+  if (!userId) redirect('/login');
 
   let trends: any[] = [];
   try {
-    const base = process.env.NEXT_PUBLIC_APP_URL || '';
-    const res = await fetch(`${base}/api/data/trends?limit=20`, { next: { revalidate: 60 } });
-    if (res.ok) {
-      const json = await res.json();
-      trends = json.data || [];
-    }
+    trends = await prisma.trendSignal.findMany({
+      orderBy: { observedAt: 'desc' },
+      take: 20,
+    });
   } catch (e) {
     console.warn('Failed to load trends:', e);
   }

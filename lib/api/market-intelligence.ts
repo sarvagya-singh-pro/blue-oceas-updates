@@ -1,4 +1,4 @@
-import { mockDelay } from './mock-delay';
+"use server";
 
 export interface MarketTrend {
   id: string;
@@ -15,50 +15,45 @@ export interface MarketOverview {
   avgGrowth: string;
 }
 
-const MOCK_TRENDS: MarketTrend[] = [
-  {
-    id: 'mkt-1',
-    name: 'AI Infrastructure',
-    tam: '$47.2B',
-    growth: '+18% YoY',
-    momentum: 'rising',
-  },
-  {
-    id: 'mkt-2',
-    name: 'Fintech Analytics',
-    tam: '$12.8B',
-    growth: '+12% YoY',
-    momentum: 'rising',
-  },
-  {
-    id: 'mkt-3',
-    name: 'EU Compliance Tooling',
-    tam: '$8.4B',
-    growth: '+24% YoY',
-    momentum: 'rising',
-  },
-  {
-    id: 'mkt-4',
-    name: 'Legacy BI Platforms',
-    tam: '$22.1B',
-    growth: '-3% YoY',
-    momentum: 'declining',
-  },
-];
-
-const MOCK_OVERVIEW: MarketOverview = {
-  totalTam: '$90.5B',
-  activeMarkets: 24,
-  topTrend: 'AI Infrastructure',
-  avgGrowth: '+14.2%',
-};
+import { prisma } from '@/lib/prisma';
 
 export async function getMarketTrends(): Promise<MarketTrend[]> {
-  await mockDelay();
-  return [...MOCK_TRENDS];
+  try {
+    const signals = await prisma.trendSignal.findMany({
+      orderBy: { observedAt: 'desc' },
+      take: 10
+    });
+    
+    return signals.map(s => ({
+      id: s.id,
+      name: s.keyword,
+      tam: s.searchVolume ? `${(s.searchVolume / 1000).toFixed(1)}k searches/mo` : 'TBD',
+      growth: s.momentum === 'rising' ? '+High' : s.momentum === 'declining' ? '-Low' : 'Stable',
+      momentum: (s.momentum as any) || 'stable'
+    }));
+  } catch (error) {
+    console.error('Error fetching market trends:', error);
+    return [];
+  }
 }
 
 export async function getMarketOverview(): Promise<MarketOverview> {
-  await mockDelay(200);
-  return { ...MOCK_OVERVIEW };
+  try {
+    const trends = await getMarketTrends();
+    
+    return {
+      totalTam: 'TBD', // This would normally be calculated from comprehensive market data
+      activeMarkets: trends.length,
+      topTrend: trends.length > 0 ? trends[0].name : 'N/A',
+      avgGrowth: 'TBD'
+    };
+  } catch (error) {
+    console.error('Error fetching market overview:', error);
+    return {
+      totalTam: 'N/A',
+      activeMarkets: 0,
+      topTrend: 'N/A',
+      avgGrowth: 'N/A'
+    };
+  }
 }

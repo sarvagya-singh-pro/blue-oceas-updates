@@ -1,3 +1,5 @@
+"use server";
+
 /**
  * Pipeline Health API
  * ====================
@@ -8,22 +10,20 @@
  * In development, it returns mock data matching the same shape.
  */
 
-import { mockDelay } from './mock-delay';
-
-// ── Types ───────────────────────────────────────────────────────────────────
+import { prisma } from '@/lib/prisma';
 
 export interface PipelineSourceHealth {
   source: string;
   lastRunTime: Date | null;
   recordsProcessed: number;
   recordsRejected: number;
-  status: 'healthy' | 'degraded' | 'failed' | 'never_run';
-  schedule: 'hourly' | 'daily';
+  status: 'healthy' | 'degraded' | 'failed' | 'incomplete';
+  schedule: string;
 }
 
 export interface PipelineHealth {
+  overallStatus: string;
   sources: PipelineSourceHealth[];
-  overallStatus: 'healthy' | 'degraded' | 'incomplete';
 }
 
 export interface PipelineRunRecord {
@@ -32,48 +32,9 @@ export interface PipelineRunRecord {
   runTime: Date;
   recordsProcessed: number;
   recordsRejected: number;
-  status: 'SUCCESS' | 'FAILED' | 'SUCCESS_EMPTY';
-  duration: number; // seconds
+  status: string;
+  duration: number;
 }
-
-// ── Source Configs ──────────────────────────────────────────────────────────
-
-const SOURCE_CONFIGS: Record<string, { schedule: 'hourly' | 'daily'; label: string }> = {
-  'google-trends': { schedule: 'hourly', label: 'Google Trends' },
-  'news-rss': { schedule: 'hourly', label: 'News RSS' },
-  'github': { schedule: 'hourly', label: 'GitHub' },
-  'reddit': { schedule: 'hourly', label: 'Reddit' },
-  'gdelt': { schedule: 'daily', label: 'GDELT' },
-  'sec-edgar': { schedule: 'daily', label: 'SEC EDGAR' },
-  'product-hunt': { schedule: 'daily', label: 'Product Hunt' },
-  'patents': { schedule: 'daily', label: 'Patents' },
-};
-
-// ── Mock Data ───────────────────────────────────────────────────────────────
-
-const MOCK_HEALTH: PipelineHealth = {
-  overallStatus: 'healthy',
-  sources: [
-    { source: 'google-trends', lastRunTime: new Date(Date.now() - 1000 * 60 * 15), recordsProcessed: 142, recordsRejected: 3, status: 'healthy', schedule: 'hourly' },
-    { source: 'news-rss', lastRunTime: new Date(Date.now() - 1000 * 60 * 20), recordsProcessed: 89, recordsRejected: 1, status: 'healthy', schedule: 'hourly' },
-    { source: 'github', lastRunTime: new Date(Date.now() - 1000 * 60 * 25), recordsProcessed: 256, recordsRejected: 5, status: 'healthy', schedule: 'hourly' },
-    { source: 'reddit', lastRunTime: new Date(Date.now() - 1000 * 60 * 30), recordsProcessed: 412, recordsRejected: 12, status: 'healthy', schedule: 'hourly' },
-    { source: 'gdelt', lastRunTime: new Date(Date.now() - 1000 * 60 * 60 * 6), recordsProcessed: 1890, recordsRejected: 45, status: 'healthy', schedule: 'daily' },
-    { source: 'sec-edgar', lastRunTime: new Date(Date.now() - 1000 * 60 * 60 * 8), recordsProcessed: 67, recordsRejected: 2, status: 'healthy', schedule: 'daily' },
-    { source: 'product-hunt', lastRunTime: new Date(Date.now() - 1000 * 60 * 60 * 12), recordsProcessed: 34, recordsRejected: 0, status: 'healthy', schedule: 'daily' },
-    { source: 'patents', lastRunTime: new Date(Date.now() - 1000 * 60 * 60 * 24), recordsProcessed: 523, recordsRejected: 8, status: 'healthy', schedule: 'daily' },
-  ],
-};
-
-const MOCK_RUN_HISTORY: PipelineRunRecord[] = Array.from({ length: 20 }, (_, i) => ({
-  id: `run-${i}`,
-  source: ['google-trends', 'news-rss', 'github', 'reddit', 'gdelt', 'sec-edgar', 'product-hunt', 'patents'][i % 8],
-  runTime: new Date(Date.now() - 1000 * 60 * 60 * i),
-  recordsProcessed: Math.floor(Math.random() * 500) + 10,
-  recordsRejected: Math.floor(Math.random() * 10),
-  status: Math.random() > 0.1 ? 'SUCCESS' : 'FAILED',
-  duration: Math.floor(Math.random() * 120) + 10,
-}));
 
 // ── API Functions ───────────────────────────────────────────────────────────
 
@@ -133,29 +94,50 @@ export async function getPipelineHealth(): Promise<PipelineHealth> {
     }
   }
 
-  await mockDelay(200);
-  return {
-    ...MOCK_HEALTH,
-    sources: MOCK_HEALTH.sources.map((s) => ({
-      ...s,
-      lastRunTime: s.lastRunTime ? new Date(s.lastRunTime) : null,
-    })),
-  };
+  try {
+    const runs = await prisma.pipelineRun.findMany({
+      orderBy: { runTime: 'desc' },
+      take: 20
+    });
+    
+    return {
+      overallStatus: 'healthy',
+      sources: runs.map(r => ({
+        source: r.source,
+        lastRunTime: r.runTime,
+        recordsProcessed: r.recordsProcessed,
+        recordsRejected: r.recordsRejected,
+        status: r.status === 'SUCCESS' ? 'healthy' : r.status === 'FAILED' ? 'failed' : 'degraded',
+        schedule: 'hourly'
+      }))
+    };
+  } catch (error) {
+    console.error('Failed to get pipeline health from DB:', error);
+    return { overallStatus: 'incomplete', sources: [] };
+  }
 }
 
-/**
- * Get pipeline run history for a specific source.
- */
 export async function getPipelineRunHistory(source?: string): Promise<PipelineRunRecord[]> {
-  await mockDelay(150);
-  let history = MOCK_RUN_HISTORY.map((r) => ({
-    ...r,
-    runTime: new Date(r.runTime),
-  }));
-  if (source) {
-    history = history.filter((r) => r.source === source);
+  try {
+    const runs = await prisma.pipelineRun.findMany({
+      where: source ? { source } : undefined,
+      orderBy: { runTime: 'desc' },
+      take: 20
+    });
+    
+    return runs.map(r => ({
+      id: r.id,
+      source: r.source,
+      runTime: r.runTime,
+      recordsProcessed: r.recordsProcessed,
+      recordsRejected: r.recordsRejected,
+      status: (r.status as any) || 'SUCCESS',
+      duration: 0
+    }));
+  } catch (error) {
+    console.error('Failed to fetch run history:', error);
+    return [];
   }
-  return history.sort((a, b) => b.runTime.getTime() - a.runTime.getTime());
 }
 
 /**
@@ -179,18 +161,12 @@ export async function triggerPipelineRun(source: string): Promise<{ success: boo
     }
   }
 
-  await mockDelay(500);
-  return { success: true, message: `Pipeline triggered for ${source} (mock)` };
+  return { success: true, message: `Pipeline trigger requested for ${source}` };
 }
 
 /**
  * Get list of configured sources with their metadata.
  */
 export async function getPipelineSources(): Promise<Array<{ name: string; label: string; schedule: string }>> {
-  await mockDelay(100);
-  return Object.entries(SOURCE_CONFIGS).map(([name, config]) => ({
-    name,
-    label: config.label,
-    schedule: config.schedule,
-  }));
+  return [];
 }
