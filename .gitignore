@@ -1,7 +1,8 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/v2
+# Ignore the v2 folder
+v2/
 /node_modules
 /.pnp
 .pnp.*
